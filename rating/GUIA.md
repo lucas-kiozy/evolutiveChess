@@ -107,3 +107,30 @@ Quantas partidas? Perto de 50% de pontuação, o erro-padrão é cerca de
   of time-varying strength. *Computers and Games*, LNCS 5131, 113–124.
 - Stockfish, opção `UCI_Elo` no README oficial:
   https://github.com/official-stockfish/Stockfish
+
+## Régua contra a Leela de 4 e 16 nós (`python -m rating.regua`)
+
+Decisão do Lucas em 2026-11-27: o rating da Luna passa a ser medido contra a Leela
+Chess Zero limitada a 4 e 16 nós. A força da Leela por nós não depende do relógio
+nem da máquina, e esses dois níveis ficam perto da força da Luna, onde cada partida
+informa mais. A de 128 nós fica só como marco ocasional, e o Stockfish (acima)
+continua como teste separado.
+
+```bash
+# uma vez por rede: os níveis contra o Stockfish com UCI_Elo (60+0,6)
+python -m rating.regua calibrar --dir DIR --partidas 100
+# a Luna em pares (mesma abertura do livro, cores trocadas) contra cada nível
+python -m rating.regua medir --dir DIR --nome luna-v5 --pares 48 --erro 25
+python -m rating.regua estimar --dir DIR --nome luna-v5
+```
+
+Precisa do `lc0` (`LC0_PATH`), da rede (`LEELA_WEIGHTS`, padrão: a ID394 na pasta
+do projeto) e do Stockfish. As duas fases podem ser retomadas. A estimativa é um
+Bradley–Terry conjunto: o Stockfish fica fixo e os níveis e a Luna são livres, então
+o erro da calibração entra no erro da Luna.
+
+Primeira medição (2026-11-28, rede ID394, 100 partidas de calibração por nível):
+Leela de 4 nós 2233 ± 32, Leela de 16 nós 2355 ± 31 e **luna-v5 2308 ± 36**, com o
+orçamento de tempo. Foram 96 partidas da Luna por nível (52-7-37 contra a de 4 nós e
+37-15-44 contra a de 16 nós). Dados em `luna-treinos/regua/` na pasta do projeto.
+
