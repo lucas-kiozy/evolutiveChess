@@ -92,6 +92,8 @@ MAX_PLY = 1000  # escores acima de MATE_SCORE - MAX_PLY são mates
 #: Lucas em 2026-11-02).
 MOVE_TIME_LIMIT = 14.0
 _CLOCK_EVERY = 256  # nós entre consultas ao relógio
+NULL_MIN_DEPTH = 3  # profundidade mínima restante para tentar o lance nulo
+NULL_REDUCTION = 2  # R: quanto a busca depois do lance nulo é mais rasa (3 com depth >= 6)
 
 
 class _Timeout(Exception):
@@ -151,6 +153,9 @@ class SearchConfig:
     # Com ``extra_depth``, uma camada além da escala só começa se o lance gastou menos
     # de ``EXTRA_START_FRACTION`` dos nós.
     node_limit: Optional[int] = None
+    # Poda por lance nulo (só com ``heuristics``). Ligada nas partidas oficiais
+    # (``luna.promotion.OFFICIAL_NULL_MOVE``).
+    null_move: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -168,6 +173,7 @@ class SearchConfig:
             "extra_depth",
             "budget",
             "node_limit",
+            "null_move",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -442,7 +448,14 @@ class Searcher:
             raise _Timeout
 
     def _negamax(
-        self, state: GameState, depth: int, alpha: float, beta: float, ply: int, extensions: int
+        self,
+        state: GameState,
+        depth: int,
+        alpha: float,
+        beta: float,
+        ply: int,
+        extensions: int,
+        null_ok: bool = True,
     ) -> float:
         self._tick()
         if state.is_repetition():
@@ -453,7 +466,8 @@ class Searcher:
         # Extensão em xeque: o lado em xeque tem poucas respostas, então olhar um
         # meio-lance a mais custa pouco e evita julgar a posição no meio de um ataque.
         # ``extensions`` limita quantas vezes isso acontece numa mesma linha.
-        if extensions and state.is_check():
+        in_check = state.is_check()
+        if extensions and in_check:
             depth += 1
             extensions -= 1
         if depth <= 0:
@@ -482,6 +496,28 @@ class Searcher:
                     or (e_flag == _UPPER and score <= alpha)
                 ):
                     return score
+        # Poda por lance nulo (Beal 1990, "A generalised quiescence search algorithm",
+        # *Artificial Intelligence* 43:85-98; Donninger 1993, *ICCA Journal* 16(3):137-143):
+        # se mesmo passando a vez a posição ainda bate beta numa busca R meios-lances mais
+        # rasa, um lance de verdade quase certamente também bate, e o nó é cortado. Fica
+        # de fora em xeque, logo depois de outro lance nulo, perto de mate e sem peças
+        # além de peões (zugzwang, onde passar a vez seria melhor que qualquer lance).
+        if (
+            self.config.null_move
+            and null_ok
+            and depth >= NULL_MIN_DEPTH
+            and not in_check
+            and abs(beta) < MATE_SCORE - MAX_PLY
+            and state.has_non_pawn_material(state.white_to_move)
+        ):
+            r = NULL_REDUCTION + (1 if depth >= 6 else 0)
+            state.push_null()
+            score = -self._negamax(
+                state, depth - 1 - r, -beta, -beta + 1, ply + 1, extensions, null_ok=False
+            )
+            state.pop()
+            if score >= beta:
+                return beta if score >= MATE_SCORE - MAX_PLY else score
         alpha0, best_move = alpha, None
         for move in self._ordered_heuristic(state, moves, ply, tt_move):
             quiet = not (state.is_capture(move) or state.is_promotion(move))

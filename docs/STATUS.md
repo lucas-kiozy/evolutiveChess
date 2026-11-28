@@ -172,7 +172,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 - [ ] Treino-v5 com as condições congeladas acima, a partir da `luna-v5`
 - [ ] Confronto controlado de `check_extension` (1 contra 2 contra 3, fundos `luna-v5` e `g0047-i00`, ~343 pares cada, ~16 a 20 h), depois da régua de rating
 - [~] Régua de rating contra a Leela de 4 e 16 nós (`python -m rating.regua`, decisão do Lucas em 2026-11-27): calibração de 100 partidas por nível contra o Stockfish, e a Luna em pares de cores trocadas contra cada nível, com Bradley–Terry conjunto. Primeira medição: Leela de 4 nós 2233 ± 32, de 16 nós 2355 ± 31 e **luna-v5 2308 ± 36** (96 partidas por nível: 52-7-37 e 37-15-44). O Lucas ficou com ±35 em vez de estender a calibração para chegar a ±25 — [PR #27](https://github.com/lucas-kiozy/evolutiveChess/pull/27)
-- [ ] Busca: poda por lance nulo, testada sozinha contra a versão anterior
+- [~] Busca: poda por lance nulo (Beal 1990; Donninger 1993), com R = 2 (3 a partir de 6 meios-lances restantes), fora de xeque, sem dois lances nulos seguidos e só com peças além de peões. Testada sozinha, com a `luna-v5` e o orçamento de tempo dos dois lados: 32-14-18 em 64 partidas pareadas, **+77 Elo (IC 95%: +11 a +149)**. Ligada nas partidas oficiais; o treino continua sem ela — [PR #27](https://github.com/lucas-kiozy/evolutiveChess/pull/27)
 - [ ] Busca: redução de lances tardios (LMR), testada sozinha
 - [ ] Busca: janelas de aspiração, testadas sozinhas
 - [~] Ajuste supervisionado dos pesos pelo método de Texel (`python -m luna.texel`), complementando o algoritmo genético: posições quietas de partidas salvas, alvo pelo resultado ou pela nota do Stockfish (`--stockfish`), busca local de Texel nos 17 pesos da avaliação; os genes de busca ficam com o AG. A candidata só vira oficial pela catraca — PR da revisão do AG
@@ -327,6 +327,7 @@ Pontos que precisam de decisão do Lucas ou da frente responsável antes ou dura
 | 2026-11-20 | PR #24 mergeado: `luna-v5` oficial; falta medir o rating dela contra o Stockfish |
 | 2026-11-23 | Rating da `luna-v5` com a busca nova: 2043 ± 49 |
 | 2026-11-26 | Rating da `luna-v5` contra a Leela Chess Zero (2200 ± 77) e combinado com o Stockfish (2090 ± 43) |
+| 2026-11-29 | Poda por lance nulo: +77 Elo (IC 95%: +11 a +149), ligada nas partidas oficiais (PR #27) |
 | 2026-11-28 | PR #25 mergeado; régua contra a Leela de 4 e 16 nós: luna-v5 2308 ± 36 (PR #27) |
 | 2026-11-28 | PR #25 aberto: orçamento de tempo validado em 128 partidas, 1.e4/1...c6, sorteio no Lichess e 15+5; decisões de 2026-11-27 e novo backlog de busca, régua de rating e Texel |
 | 2026-11-28 | PR #25 mergeado; revisão do AG por especialistas e PR da revisão aberto (treino congelado, pareamento, faixas, elite, catraca, Texel) |

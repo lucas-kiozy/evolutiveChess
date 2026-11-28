@@ -58,6 +58,13 @@ class PythonChessGame:
     def pop(self) -> chess.Move:
         return self._board.pop()
 
+    def push_null(self) -> None:
+        self._board.push(chess.Move.null())
+
+    def has_non_pawn_material(self, white: bool) -> bool:
+        b, color = self._board, chess.WHITE if white else chess.BLACK
+        return bool(b.occupied_co[color] & ~(b.pawns | b.kings))
+
     def uci(self, move: chess.Move) -> str:
         return move.uci()
 
