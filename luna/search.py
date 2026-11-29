@@ -93,6 +93,8 @@ MAX_PLY = 1000  # escores acima de MATE_SCORE - MAX_PLY são mates
 MOVE_TIME_LIMIT = 14.0
 _CLOCK_EVERY = 256  # nós entre consultas ao relógio
 NULL_MIN_DEPTH = 3  # profundidade mínima restante para tentar o lance nulo
+LMR_MIN_DEPTH = 3  # profundidade restante mínima para reduzir lances tardios
+LMR_FULL_MOVES = 4  # os primeiros lances de cada nó são sempre buscados por inteiro
 NULL_REDUCTION = 2  # R: quanto a busca depois do lance nulo é mais rasa (3 com depth >= 6)
 
 
@@ -156,6 +158,8 @@ class SearchConfig:
     # Poda por lance nulo (só com ``heuristics``). Ligada nas partidas oficiais
     # (``luna.promotion.OFFICIAL_NULL_MOVE``).
     null_move: bool = False
+    # Redução de lances tardios (só com ``heuristics``). Desligada até passar no confronto.
+    lmr: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -174,6 +178,7 @@ class SearchConfig:
             "budget",
             "node_limit",
             "null_move",
+            "lmr",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -519,10 +524,36 @@ class Searcher:
             if score >= beta:
                 return beta if score >= MATE_SCORE - MAX_PLY else score
         alpha0, best_move = alpha, None
-        for move in self._ordered_heuristic(state, moves, ply, tt_move):
+        # Redução de lances tardios (LMR; Heinz 2000, *Scalable Search in Computer
+        # Chess*, cap. 5; Levy, Broughton e Taylor 1989 para a ideia de reduzir lances
+        # mal ordenados): com boa ordenação, os lances quietos do fim da lista quase
+        # nunca são o melhor. Eles são buscados um meio-lance mais raso (dois, bem no
+        # fim e com profundidade sobrando) com janela nula; só se um deles passa de
+        # alpha é buscado de novo na profundidade cheia. Nunca em xeque, nem no lance
+        # que dá xeque, captura ou promove, nem nos killers e no lance da tabela.
+        lmr = self.config.lmr and depth >= LMR_MIN_DEPTH and not in_check
+        killers_here = self._killers.get(ply, ()) if lmr else ()
+        for i, move in enumerate(self._ordered_heuristic(state, moves, ply, tt_move)):
             quiet = not (state.is_capture(move) or state.is_promotion(move))
             state.push(move)
-            score = -self._negamax(state, depth - 1, -beta, -alpha, ply + 1, extensions)
+            reduce = 0
+            if (
+                lmr
+                and quiet
+                and i >= LMR_FULL_MOVES
+                and move != tt_move
+                and move not in killers_here
+                and not state.is_check()
+            ):
+                reduce = 2 if (i >= 2 * LMR_FULL_MOVES and depth >= 6) else 1
+            if reduce:
+                score = -self._negamax(
+                    state, depth - 1 - reduce, -alpha - 1, -alpha, ply + 1, extensions
+                )
+                if score > alpha:
+                    score = -self._negamax(state, depth - 1, -beta, -alpha, ply + 1, extensions)
+            else:
+                score = -self._negamax(state, depth - 1, -beta, -alpha, ply + 1, extensions)
             state.pop()
             if score >= beta:
                 if quiet:
