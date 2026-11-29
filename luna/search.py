@@ -93,6 +93,8 @@ MAX_PLY = 1000  # escores acima de MATE_SCORE - MAX_PLY são mates
 MOVE_TIME_LIMIT = 14.0
 _CLOCK_EVERY = 256  # nós entre consultas ao relógio
 NULL_MIN_DEPTH = 3  # profundidade mínima restante para tentar o lance nulo
+ASPIRATION_WINDOW = 50.0  # meia largura da janela de aspiração, em centipeões
+ASPIRATION_MIN_DEPTH = 4  # camadas mais rasas usam janela infinita
 LMR_MIN_DEPTH = 3  # profundidade restante mínima para reduzir lances tardios
 LMR_FULL_MOVES = 4  # os primeiros lances de cada nó são sempre buscados por inteiro
 NULL_REDUCTION = 2  # R: quanto a busca depois do lance nulo é mais rasa (3 com depth >= 6)
@@ -160,6 +162,8 @@ class SearchConfig:
     null_move: bool = False
     # Redução de lances tardios (só com ``heuristics``). Desligada até passar no confronto.
     lmr: bool = False
+    # Janelas de aspiração na raiz (só com ``budget``). Desligadas até passar no confronto.
+    aspiration: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -179,6 +183,7 @@ class SearchConfig:
             "node_limit",
             "null_move",
             "lmr",
+            "aspiration",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -351,7 +356,8 @@ class Searcher:
                 else:
                     self._deadline = self._extend_to = None
                 t_iter = time.monotonic()
-                best_move, best_real, _ = self._root(state, moves, d)
+                prev = done[-1][2] if done else None
+                best_move, best_real, _ = self._root_aspirated(state, moves, d, prev)
                 done.append((d, best_move, best_real, time.monotonic() - t_iter))
                 self._prev_iter_score = best_real
                 self._unstable = self._is_unstable(done)
@@ -398,11 +404,37 @@ class Searcher:
         (_, m1, s1, _), (_, m0, s0, _) = done[-2], done[-1]
         return m0 != m1 or s0 <= s1 - b.drop_cp
 
-    def _root(self, state: GameState, moves: list[Move], depth: int) -> tuple[Move, float, float]:
+    def _root_aspirated(
+        self, state: GameState, moves: list[Move], depth: int, prev: Optional[float]
+    ) -> tuple[Move, float, float]:
+        """Camada da raiz com janela de aspiração (Gillogly 1972, "The Technology Chess
+        Program", *Artificial Intelligence* 3:145-163; Marsland 1986): em vez de buscar
+        com janela infinita, a camada começa com ``prev ± ASPIRATION_WINDOW`` em torno
+        do escore da camada anterior, o que corta mais. Se o resultado cai fora da
+        janela, a camada é refeita com janela infinita."""
+        if (
+            not self.config.aspiration
+            or prev is None
+            or self.config.noise
+            or depth < ASPIRATION_MIN_DEPTH
+            or abs(prev) >= MATE_SCORE - MAX_PLY
+        ):
+            return self._root(state, moves, depth)
+        lo, hi = prev - ASPIRATION_WINDOW, prev + ASPIRATION_WINDOW
+        best_move, best_real, best_score = self._root(state, moves, depth, lo, hi)
+        if best_score == -INF or best_real >= hi:  # caiu fora da janela
+            return self._root(state, moves, depth)
+        return best_move, best_real, best_score
+
+    def _root(
+        self, state: GameState, moves: list[Move], depth: int, lo: float = -INF, hi: float = INF
+    ) -> tuple[Move, float, float]:
         """Busca na raiz até ``depth``; devolve (lance, escore real, escore com ruído).
 
-        Com tempo esgotado levanta ``_Timeout`` com o melhor (lance, escore real)
-        entre os lances já buscados por completo nesta camada, ou None."""
+        ``lo`` e ``hi`` são a janela (aspiração); com janela finita, nenhum lance acima
+        de ``lo`` devolve escore ``-INF``. Com tempo esgotado levanta ``_Timeout`` com
+        o melhor (lance, escore real) entre os lances já buscados por completo nesta
+        camada, ou None."""
         noise = self.config.noise
         best_move, best_score, best_real = moves[0], -INF, -INF
         for i, move in enumerate(moves):
@@ -410,10 +442,10 @@ class Searcher:
             # best_score - noise. Abaixo desse piso o alfa-beta devolve só um limite
             # superior, e nem o maior ruído possível o faria vencer. O ruído entra
             # apenas na comparação, nunca em alpha, e não se aplica a mates.
-            alpha = best_score - noise
+            alpha = max(best_score - noise, lo)
             state.push(move)
             try:
-                score = -self._negamax(state, depth - 1, -INF, -alpha, 1, self.check_extensions)
+                score = -self._negamax(state, depth - 1, -hi, -alpha, 1, self.check_extensions)
             except _Timeout:
                 found = (best_move, best_real) if best_score > -INF else None
                 raise _Timeout(found) from None
