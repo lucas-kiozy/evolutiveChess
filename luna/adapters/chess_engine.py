@@ -44,6 +44,14 @@ class ChessEngineGame:
     def pop(self) -> int:
         return self._board.pop()
 
+    def push_null(self) -> None:
+        self._board.push_null()
+
+    def has_non_pawn_material(self, white: bool) -> bool:
+        """O lado tem peça além de peões e rei? (sem isso, o lance nulo erra em zugzwang)"""
+        sign = 1 if white else -1
+        return any(2 <= p * sign <= 5 for p in self._board.squares)
+
     def uci(self, move: int) -> str:
         return move_to_uci(move)
 

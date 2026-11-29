@@ -80,6 +80,10 @@ OFFICIAL_MOVE_TIME = 20.0
 #: Orçamento de tempo das partidas oficiais (``luna.search.TimeBudget``): teto de 20 s,
 #: até 5 lances por partida estendidos até 40 s quando a busca está instável.
 OFFICIAL_BUDGET = TimeBudget(move_time=OFFICIAL_MOVE_TIME)
+#: Poda por lance nulo nas partidas oficiais. Ligada em 2026-11-29 depois de vencer a
+#: busca sem ela, com a luna-v5 e o orçamento de tempo dos dois lados: 32-14-18 em 64
+#: partidas pareadas, +77 Elo (IC 95%: +11 a +149). O treino continua sem ela.
+OFFICIAL_NULL_MOVE = True
 #: Profundidade fixa usada até 2026-10-31 (luna-v2 a luna-v4 foram medidas assim).
 OFFICIAL_DEPTH = 3
 
@@ -96,7 +100,9 @@ def official_search(
     time_limit = time_limit or None
     tb = replace(budget or OFFICIAL_BUDGET, move_time=time_limit) if time_limit else None
     if depth is not None:
-        return SearchConfig(depth=depth, noise=0.0, time_limit=time_limit, budget=tb)
+        return SearchConfig(
+            depth=depth, noise=0.0, time_limit=time_limit, budget=tb, null_move=OFFICIAL_NULL_MOVE
+        )
     return SearchConfig(
         depth=OFFICIAL_SCHEDULE[0][1],
         noise=0.0,
@@ -104,6 +110,7 @@ def official_search(
         time_limit=time_limit,
         extra_depth=OFFICIAL_EXTRA_DEPTH if time_limit else 0,
         budget=tb,
+        null_move=OFFICIAL_NULL_MOVE,
     )
 
 

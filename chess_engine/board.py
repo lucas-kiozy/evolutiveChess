@@ -527,12 +527,43 @@ class Board:
         if self._in_check:
             self._checks[us] += 1
 
+    def push_null(self):
+        """Passa a vez sem mover (lance nulo), para a poda por lance nulo da busca.
+
+        Só vale fora de xeque. Zera o contador de 50 lances, então nenhuma repetição
+        atravessa o lance nulo. ``pop`` o desfaz e devolve ``None``."""
+        us = self.turn
+        self._stack.append((None, 0, 0, self.castling, self.ep_square, self._ep_key,
+                            self.halfmove_clock, self._hash, self._in_check, self._legal))
+        self._hash ^= self._ep_key ^ ZOBRIST_BLACK_TO_MOVE
+        self._ep_key = 0
+        self.ep_square = -1
+        self.halfmove_clock = 0
+        if us == BLACK:
+            self.fullmove_number += 1
+        self.turn = -us
+        self._hashes.append(self._hash)
+        self._legal = None
+        self._in_check = False
+
     def pop(self):
         """Desfaz o último lance e o devolve. ``IndexError`` se não houver lance."""
         if not self._stack:
             raise IndexError("nenhum lance para desfazer")
         (move, piece, captured, castling, ep, ep_key, halfmove, h, in_check,
          legal) = self._stack.pop()
+        if move is None:  # lance nulo
+            self.turn = -self.turn
+            if self.turn == BLACK:
+                self.fullmove_number -= 1
+            self.ep_square = ep
+            self._ep_key = ep_key
+            self.halfmove_clock = halfmove
+            self._hash = h
+            self._in_check = in_check
+            self._legal = legal
+            self._hashes.pop()
+            return None
         squares = self.squares
         them = self.turn
         us = -them
