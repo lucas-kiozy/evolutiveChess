@@ -1,9 +1,17 @@
 # evolutiveChess
 
-Um jogo de xadrez em Python com uma inteligência evolutiva chamada **Luna**. A Luna aprende jogando contra outras Lunas, em várias partidas em paralelo, e cada geração seleciona os melhores descendentes por algoritmo genético. Quando a Luna atingir rating equivalente a ~1600, ela passa a jogar no [Lichess](https://lichess.org/), uma partida por vez, e continua se aperfeiçoando.
+Um jogo de xadrez em Python com uma inteligência evolutiva chamada **Luna**. A Luna aprende jogando contra outras Lunas, em várias partidas em paralelo, e cada geração seleciona os melhores descendentes por algoritmo genético. A Luna passa a jogar no [Lichess](https://lichess.org/), uma partida por vez, quando houver um caminho claro para o seu aperfeiçoamento: um treino que jogue nas mesmas condições das partidas oficiais e uma medida de força confiável para mostrar se cada nova versão melhorou. A meta inicial de rating (~1600) já foi superada.
 
-> **Status atual:** as etapas 1 a 3 estão no `main`: o motor de xadrez com todas as regras e a Luna evoluindo por self-play paralelo. A medição de rating e o bot do Lichess também já estão no `main`; a Luna já passou de 1600. A Luna oficial hoje é a `luna-v5`, promovida em 2026-11-20 depois de vencer a `luna-v4` por +25 ± 10 Elo; ela mede 2090 ± 43 (Stockfish e Leela Chess Zero) e está indicada em `luna/versions/oficial.txt`. Uma candidata só substitui a oficial se vencer o match de promoção.
-> Desde 2026-11-28, nas partidas oficiais a Luna administra o próprio tempo: até 20 s na grande maioria dos lances e no máximo 5 lances por partida acima disso (veja "Como a Luna pensa").
+> **Status atual (2026-11-30):** as etapas 1 a 3 estão no `main`: o motor de xadrez com todas as regras e a Luna evoluindo por self-play paralelo. A medição de rating e o bot do Lichess também estão no `main`.
+>
+> - **Luna oficial:** `luna-v5`, promovida em 2026-11-20 depois de vencer a `luna-v4` por +25 ± 10 Elo na catraca (indicada em `luna/versions/oficial.txt`). Uma candidata só substitui a oficial se vencer o match de promoção.
+> - **Busca nas partidas oficiais:** orçamento de tempo (até 20 s na grande maioria dos lances, no máximo 5 lances por partida acima disso) e poda por lance nulo, que fez +77 Elo (IC 95%: +11 a +149) em 64 partidas pareadas. O lance nulo ainda não passou pela catraca.
+> - **LMR e janelas de aspiração:** implementadas, mas desligadas. O LMR mediu −44 Elo (IC 95%: −116 a +25) e a aspiração 0 Elo (IC 95%: −43 a +43), ambos inconclusivos.
+> - **Treino:** o `treino-v5` (a partir da `luna-v5`, com lance nulo ligado) está em andamento e para quando a geração 18 fechar; em 2026-11-30 estavam fechadas 7 gerações. Ainda é cedo para dizer se está evoluindo.
+> - **Rating:** a régua da Leela Chess Zero mediu a `luna-v5` em 2308 ± 36; contra o Stockfish 16 ela mede 2043 ± 49. **Os dois números têm incerteza maior do que parece:** a régua usa só 8 aberturas e repete partidas (o erro real fica entre ±45 e ±68), as duas escalas não fecham entre si, e as duas medições são de antes do lance nulo. Por isso ainda não há um rating único publicado para a Luna atual.
+> - **Tabuleiro:** o tabuleiro em HTML/JS para jogar contra a Luna joga com a `luna-v5` e reproduz a busca do Python lance a lance, mas ainda está fora do repositório e mostra o rating antigo da `luna-v4`.
+> - **Revisão de código de 2026-11-30:** quatro especialistas (ciência da computação, estatística, física e bioinformática) revisaram todo o código. O motor está correto e o treino é reprodutível. O problema principal é que o treino ainda não joga como a Luna oficial (profundidade fixa de 2 a 5 contra ~6 camadas nas oficiais), então os genes de busca são selecionados na condição errada. As próximas correções estão no backlog de [docs/STATUS.md](docs/STATUS.md).
+>
 > O relatório completo do que já foi feito e do que falta está em [docs/STATUS.md](docs/STATUS.md).
 
 ## Etapas do projeto
@@ -12,9 +20,9 @@ Um jogo de xadrez em Python com uma inteligência evolutiva chamada **Luna**. A 
 |---|-------|--------|
 | 1 | Jogo de xadrez funcional com todas as regras validadas | **Concluída** ([PR #2](https://github.com/lucas-kiozy/evolutiveChess/pull/2)) |
 | 2 | Luna: IA evolutiva com algoritmo genético | **Concluída** ([PR #1](https://github.com/lucas-kiozy/evolutiveChess/pull/1)) |
-| 3 | Self-play paralelo: Luna contra Luna, seleção dos melhores descendentes | **Concluída** ([PR #1](https://github.com/lucas-kiozy/evolutiveChess/pull/1)); treino longo em andamento |
-| 4 | Medição de rating (meta: ~1600) | **Meta atingida:** a Luna oficial (`luna-v5`) mede 2090 ± 43, juntando partidas contra o Stockfish e a Leela Chess Zero |
-| 5 | Luna jogando no Lichess, partida a partida, e evoluindo | Em andamento: bot pronto e ligado à Luna oficial; falta a conta BOT do Lucas |
+| 3 | Self-play paralelo: Luna contra Luna, seleção dos melhores descendentes | **Concluída** ([PR #1](https://github.com/lucas-kiozy/evolutiveChess/pull/1)); `treino-v5` em andamento até a geração 18 |
+| 4 | Medição de rating (meta inicial: ~1600) | **Meta atingida:** a `luna-v5` mede 2043 ± 49 contra o Stockfish e 2308 ± 36 na régua da Leela; falta uma medida única e confiável da Luna atual, com lance nulo |
+| 5 | Luna jogando no Lichess, partida a partida, e evoluindo | Em andamento: bot pronto e ligado à Luna oficial; a Luna entra quando houver um caminho claro de aperfeiçoamento. Falta também a conta BOT do Lucas |
 
 O detalhamento de cada etapa, com backlog e critérios de pronto, está em [docs/STATUS.md](docs/STATUS.md).
 
@@ -37,12 +45,12 @@ Se duas Lunas empatarem na soma, os desempates são, nesta ordem:
 
 ## Como a Luna pensa
 
-A Luna é escrita em Python puro, motor de regras inclusive, e analisa cerca de **19 mil posições (nós) por segundo** (medido em 2026-11-27 em posições reais, 4 partidas em paralelo). Para cada lance ela faz uma busca alfa-beta com aprofundamento iterativo: olha 1 meio-lance à frente, depois 2, 3 e assim por diante, reaproveitando o que aprendeu na camada anterior. Ajudam a busca a tabela de transposição, os lances killer, a heurística history, a quiescência sobre capturas e as extensões em xeque. A avaliação de cada posição vem dos 21 genes do genoma, que o algoritmo genético ajusta.
+A Luna é escrita em Python puro, motor de regras inclusive, e analisa cerca de **19 mil posições (nós) por segundo** (medido em 2026-11-27 em posições reais, 4 partidas em paralelo). Para cada lance ela faz uma busca alfa-beta com aprofundamento iterativo: olha 1 meio-lance à frente, depois 2, 3 e assim por diante, reaproveitando o que aprendeu na camada anterior. Ajudam a busca a tabela de transposição, os lances killer, a heurística history, a quiescência sobre capturas, as extensões em xeque e, nas partidas oficiais e no `treino-v5`, a poda por lance nulo. A redução de lances tardios (LMR) e as janelas de aspiração estão no código, mas desligadas. A avaliação de cada posição vem dos 21 genes do genoma, que o algoritmo genético ajusta.
 
 | Onde | Profundidade mínima (meios-lances) | Tempo por lance |
 |------|-------------------------------------|-----------------|
 | Partidas oficiais (rating, promoção, Lichess) | 2 nos lances 1 a 9, 4 nos 10 a 16, 5 do 17 em diante, e até 4 a mais quando sobra tempo | Orçamento: teto normal de 20 s; para cedo se o melhor lance se repete por 3 camadas; passa de 20 s (até 40 s) só se o melhor lance mudar ou a avaliação cair meio peão, e no máximo em 5 lances por partida |
-| Treino (Luna contra Luna) | 2/3/4/5 nos lances 1 a 10, 11 a 29, 30 a 45 e 46 em diante | Limite de 200 mil nós por lance desde o `treino-v5` (de ~10 a ~20 s, igual em qualquer máquina); os treinos até o `treino-v4` usavam 14 s fixos |
+| Treino (Luna contra Luna) | 2/3/4/5 nos lances 1 a 10, 11 a 29, 30 a 45 e 46 em diante | Limite de 200 mil nós por lance desde o `treino-v5`, para o treino ser igual em qualquer máquina; na prática o limite não chega a atuar (o máximo medido por lance ficou entre 49 mil e 103 mil nós), então quem manda é a profundidade fixa. Os treinos até o `treino-v4` usavam 14 s fixos |
 
 No Lichess a Luna abre sempre 1.e4 de brancas e 1...c6 de pretas, sorteia entre lances que diferem até 5 centipeões para não repetir partidas e encolhe os tetos de tempo conforme o relógio. O desafio automático é 15+5. Nas medições de rating não há sorteio, e as partidas começam do livro de aberturas, com pares de cores trocadas.
 
