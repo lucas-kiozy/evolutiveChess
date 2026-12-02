@@ -82,7 +82,10 @@ OFFICIAL_MOVE_TIME = 20.0
 OFFICIAL_BUDGET = TimeBudget(move_time=OFFICIAL_MOVE_TIME)
 #: Poda por lance nulo nas partidas oficiais. Ligada em 2026-11-29 depois de vencer a
 #: busca sem ela, com a luna-v5 e o orçamento de tempo dos dois lados: 32-14-18 em 64
-#: partidas pareadas, +77 Elo (IC 95%: +11 a +149). O treino continua sem ela.
+#: partidas pareadas, +77 Elo (IC 95%: +11 a +149). Ainda não passou pela catraca. O
+#: ``TRAINING_SEARCH`` padrão continua sem ela; o treino-v5 a ligou pelo script externo
+#: ``luna-treinos/treino_v5.py`` (decisão de 2026-11-29), que vai para o repositório no
+#: PR de treino da proposta de 2026-12-02.
 OFFICIAL_NULL_MOVE = True
 #: Profundidade fixa usada até 2026-10-31 (luna-v2 a luna-v4 foram medidas assim).
 OFFICIAL_DEPTH = 3

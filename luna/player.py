@@ -41,8 +41,10 @@ from luna.search import SearchConfig, Searcher, TimeBudget
 
 #: Primeiro lance fixo da Luna em partidas que começam da posição inicial (pedido do
 #: Lucas em 2026-11-27): 1.e4 de brancas e 1...c6 de pretas (Caro-Kann ou, contra
-#: 1.d4, eslava). Nos confrontos de rating as partidas saem do livro, depois do lance 1,
-#: então isso não muda a medição.
+#: 1.d4, eslava). Vale nas partidas que começam da posição inicial: Lichess, tabuleiro e
+#: o rating contra o Stockfish (``rating/estimator.py``). A régua da Leela, a catraca e o
+#: treino começam do livro (``luna.openings``); desde 2026-12-02 o livro padrão desses
+#: testes é o ``caro-kann`` (só 1.e4 c6), para os testes medirem a Luna nessas linhas.
 FIRST_MOVES = {"white": "e2e4", "black": "c7c6"}
 #: Ruído na raiz do Lichess: cada lance recebe um sorteio uniforme de ±2,5 centipeões, então
 #: a Luna sorteia entre lances que diferem até 5 centipeões (pedido do Lucas em 2026-11-27,

@@ -134,3 +134,20 @@ Leela de 4 nós 2233 ± 32, Leela de 16 nós 2355 ± 31 e **luna-v5 2308 ± 36**
 orçamento de tempo. Foram 96 partidas da Luna por nível (52-7-37 contra a de 4 nós e
 37-15-44 contra a de 16 nós). Dados em `luna-treinos/regua/` na pasta do projeto.
 
+**Correção de 2026-12-02.** Essa medição usou só 8 das 40 aberturas, e como a Luna e a
+Leela são quase determinísticas, cerca de 60% das partidas eram cópias. O relatório
+passou a trazer o erro agrupado por abertura (`erro_agrupado`), e para a medição acima
+ele dá **±45**, e não ±36. A medição agora usa cada linha do livro uma vez (`--pares 40`),
+para pelo erro agrupado (`--erro 50`) e recebe o livro por `--livro`. O padrão é o
+`caro-kann` (só 1.e4 c6, decisão do Lucas em 2026-12-02); a calibração e a medição
+antiga usaram o livro `misto`, e o script recusa misturar livros no mesmo `--nome`.
+Para a próxima medição da `luna-v5`, com lance nulo:
+
+```bash
+python -m rating.regua medir --dir rating/regua --nome luna-v5-caro-kann \
+    --player luna.player:official_factory --pares 40 --erro 50 --livro caro-kann
+```
+
+Ressalva: os níveis da Leela foram calibrados contra o Stockfish com o livro misto; com o
+livro Caro-Kann a força relativa deles pode mudar um pouco.
+

@@ -52,6 +52,9 @@ TRAINING_SCHEDULE: tuple[tuple[int, int], ...] = ((1, 2), (11, 3), (30, 4), (46,
 #: aprovada pelo Lucas): de ~10 s a ~20 s, conforme a máquina (10 a 19 mil nós/s,
 #: medidos em 2026-11-27 e 2026-11-28), perto dos 14 s de antes. Com nós em vez de
 #: relógio a aptidão não depende da carga da máquina e a mesma semente reproduz a partida.
+#: Na prática o limite quase nunca atua: com a escala de profundidade acima, as buscas do
+#: treino-v5 usaram no máximo ~49 a 103 mil nós (revisão de 2026-11-30). Quem limita o
+#: treino é a profundidade fixa, e não os nós; as partidas oficiais chegam a ~6 camadas.
 TRAINING_NODE_LIMIT = 200_000
 #: Busca padrão do treino.
 TRAINING_SEARCH = SearchConfig(
@@ -142,6 +145,7 @@ class EvolutionConfig:
     def from_dict(cls, d: dict) -> "EvolutionConfig":
         d = dict(d)
         d.pop("code", None)  # SHA do código no início do treino (só informativo)
+        d.pop("code_trees", None)  # hashes de árvore do código (conferidos na retomada)
         if d.get("frozen"):
             # Treino congelado: nenhuma migração, nenhum padrão novo.
             m = dict(d.pop("match", {}))
@@ -354,8 +358,10 @@ def _ident(generation: int, index: int, tag: str = "") -> str:
 
 
 def code_version() -> Optional[str]:
-    """SHA do código da Luna (com ``+modificado`` se houver mudanças não commitadas),
-    gravado em cada geração; None fora de um repositório git."""
+    """SHA do commit (com ``+modificado`` se houver mudanças não commitadas em ``luna/``
+    ou ``chess_engine/``), gravado em cada geração; None fora de um repositório git.
+    Só informativo: um commit novo só de documentação muda o SHA sem mudar o jogo. Para
+    comparar o código de verdade, use ``code_trees``."""
     root = Path(__file__).resolve().parent.parent
     try:
         sha = subprocess.run(
@@ -363,14 +369,48 @@ def code_version() -> Optional[str]:
         ).stdout.strip()
         if not sha:
             return None
-        dirty = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=no", "--", "luna"],
+        return sha + ("+modificado" if _dirty(root) else "")
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+#: Pastas cujo conteúdo define como a Luna joga e evolui.
+CODE_DIRS = ("luna", "chess_engine")
+
+
+def _dirty(root: Path) -> bool:
+    return bool(
+        subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no", "--", *CODE_DIRS],
             cwd=root,
             capture_output=True,
             text=True,
             timeout=10,
         ).stdout.strip()
-        return sha + ("+modificado" if dirty else "")
+    )
+
+
+def code_trees() -> Optional[dict]:
+    """Hashes de árvore do git de ``luna/`` e ``chess_engine/`` (``git rev-parse
+    HEAD:luna``), mais ``modificado`` se houver mudanças não commitadas nelas. Ao
+    contrário do SHA do commit, não mudam com commits só de documentação. None fora de
+    um repositório git."""
+    root = Path(__file__).resolve().parent.parent
+    try:
+        out: dict = {}
+        for d in CODE_DIRS:
+            h = subprocess.run(
+                ["git", "rev-parse", f"HEAD:{d}"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            ).stdout.strip()
+            if not h:
+                return None
+            out[d] = h
+        out["modificado"] = _dirty(root)
+        return out
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -422,6 +462,7 @@ def evolve(
     (a configuração salva prevalece sobre ``config``)."""
     storage = RunStorage(run_dir)
     code = code_version()
+    trees = code_trees()
     if storage.exists():
         saved = storage.load_config()
         config = EvolutionConfig.from_dict(saved)
@@ -430,13 +471,29 @@ def evolve(
         log(f"Retomando {run_dir} na geração {start}")
         if not config.frozen:
             log("Aviso: treino antigo, sem configuração congelada; a busca segue as migrações")
+        elif saved.get("code_trees") and trees:
+            old = {d: saved["code_trees"].get(d) for d in CODE_DIRS}
+            new = {d: trees[d] for d in CODE_DIRS}
+            if old != new:
+                raise RuntimeError(
+                    "Treino congelado: o código de luna/ ou chess_engine/ mudou desde o início "
+                    f"({old} -> {new}). Volte ao código original "
+                    "(git checkout <commit> -- luna chess_engine) ou comece outro treino."
+                )
+            if trees["modificado"] or saved["code_trees"].get("modificado"):
+                log(
+                    "Aviso: há mudanças não commitadas em luna/ ou chess_engine/; não dá para "
+                    "conferir se o código é o mesmo do início do treino"
+                )
         elif saved.get("code") and code and saved["code"] != code:
+            # Treinos de antes de 2026-12-02 só gravaram o SHA do commit, que muda até com
+            # commits de documentação; por isso aqui fica só o aviso.
             log(f"Aviso: código mudou desde o início do treino ({saved['code']} -> {code})")
     else:
         config = config or EvolutionConfig()
         if config.frozen and not config.run_tag:
             config.run_tag = Path(run_dir).resolve().name
-        storage.save_config({**config.to_dict(), "code": code})
+        storage.save_config({**config.to_dict(), "code": code, "code_trees": trees})
         start, population = 1, initial_population(config)
         hall, carry = [], {}
         storage.save_state(start, population)
@@ -470,6 +527,7 @@ def evolve(
                     "generation": generation,
                     "summary": summary,
                     "code": code,
+                    "code_trees": trees,
                     "config": config.to_dict(),
                     "population": [
                         {

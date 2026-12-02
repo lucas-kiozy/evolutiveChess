@@ -307,21 +307,48 @@ def positions_from_games(
 
 
 def load_games(dirs: Iterable[str]) -> list[dict]:
-    """Partidas de ``generations/gen_*.json`` de treinos (ou de arquivos .json soltos)."""
+    """Partidas de treinos (``generations/gen_*.json``), de confrontos e catracas
+    (``pares.jsonl`` ou ``partidas.jsonl``, com as partidas em ``g1`` e ``g2``) ou de
+    arquivos soltos (.json com ``games`` ou .jsonl). Dá erro se não achar nenhuma: antes,
+    uma pasta de catraca era lida em silêncio como vazia."""
+    dirs = list(dirs)
     games: list[dict] = []
     for d in dirs:
         path = Path(d)
-        files = sorted(path.glob("generations/gen_*.json")) if path.is_dir() else [path]
+        if path.is_dir():
+            files = sorted(path.glob("generations/gen_*.json"))
+            files += sorted(path.glob("pares.jsonl")) + sorted(path.glob("partidas.jsonl"))
+        else:
+            files = [path]
         for f in files:
-            games += json.loads(f.read_text(encoding="utf-8")).get("games", [])
+            if f.suffix == ".jsonl":
+                for line in f.read_text(encoding="utf-8").splitlines():
+                    if line.strip():
+                        games += _games_of_record(json.loads(line))
+            else:
+                games += json.loads(f.read_text(encoding="utf-8")).get("games", [])
+    if not games:
+        raise ValueError(f"nenhuma partida encontrada em {list(map(str, dirs))}")
     return games
+
+
+def _games_of_record(rec: dict) -> list[dict]:
+    """As partidas de uma linha de .jsonl: um par (``g1``/``g2``) ou uma partida só."""
+    if "moves" in rec:
+        return [rec]
+    return [rec[k] for k in ("g1", "g2") if isinstance(rec.get(k), dict) and "moves" in rec[k]]
 
 
 def main(argv: Optional[list[str]] = None) -> None:
     from luna.versions import LunaVersion, load_version
 
     ap = argparse.ArgumentParser(prog="python -m luna.texel", description=__doc__.splitlines()[0])
-    ap.add_argument("--partidas", nargs="+", required=True, help="pastas de treino ou .json")
+    ap.add_argument(
+        "--partidas",
+        nargs="+",
+        required=True,
+        help="pastas de treino, confronto ou catraca, ou arquivos .json/.jsonl",
+    )
     ap.add_argument("--base", default="luna-v5", help="versão de partida (nome ou caminho)")
     ap.add_argument("--saida", required=True, help="arquivo da versão candidata")
     ap.add_argument("--nome", default=None, help="padrão: <base>-texel")
