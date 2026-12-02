@@ -1,37 +1,29 @@
 #!/bin/bash
-# Catraca de promoção com pré-seleção, retomável (protocolo de docs/CATRACA.md).
+# Catraca em duas etapas para uma ou mais candidatas (protocolo de docs/CATRACA.md,
+# versão 2026-12-02). Sem pré-seleção: cada candidata faz a etapa rápida, em ordem,
+# até a primeira promovida.
 #
-# Uso: tools/catraca.sh PASTA_SAIDA CANDIDATA1.json [CANDIDATA2.json ...]
+# Uso: tools/catraca.sh PASTA_SAIDA ETAPA1 CANDIDATA1.json [CANDIDATA2.json ...]
+#   ETAPA1: treino (pesos da avaliação) ou tempo:3 (genes de busca)
 #
-# 1. Pré-seleção: cada candidata joga 32 partidas pareadas contra a oficial
-#    (--fixo, sem promover). Fica a de mais pontos.
-# 2. Desafio: a escolhida faz o teste sequencial com confirmação, com pares novos
-#    (--offset 1000: índices de par que a pré-seleção não usou).
-#
-# Rode de novo depois de um reinício: cada etapa pula o que já tem resultado.json e o
-# desafio continua dos pares já gravados. Rode a partir da raiz do repositório.
+# Retomável: rode de novo depois de um reinício; cada candidata continua dos pares já
+# gravados e pula as que já têm resultado-catraca.json. Rode a partir da raiz do
+# repositório.
 set -euo pipefail
 OUT=${1:?pasta de saída}
-shift
+STAGE1=${2:?busca da etapa rápida: treino ou tempo:3}
+shift 2
 [ $# -ge 1 ] || { echo "dê pelo menos uma candidata" >&2; exit 2; }
 mkdir -p "$OUT"
-best="" best_points=-1
 for cand in "$@"; do
   name=$(basename "$cand" .json)
-  dir="$OUT/pre-$name"
-  [ -f "$dir/resultado.json" ] || python3 -m luna promote --candidate "$cand" --fixo \
-    --max-games 32 --out "$dir"
-  points=$(python3 -c "import json,sys;r=json.load(open(sys.argv[1]));print(r['score']*r['games'])" \
-    "$dir/resultado.json")
-  echo "$name: $points pontos em 32"
-  if python3 -c "import sys;sys.exit(0 if float(sys.argv[1])>float(sys.argv[2]) else 1)" \
-      "$points" "$best_points"; then
-    best=$cand best_points=$points
+  dir="$OUT/$name"
+  [ -f "$dir/resultado-catraca.json" ] || python3 -m luna catraca --candidate "$cand" \
+    --etapa1 "$STAGE1" --out "$dir"
+  if python3 -c "import json,sys;sys.exit(0 if json.load(open(sys.argv[1]))['promoted'] else 1)" \
+      "$dir/resultado-catraca.json"; then
+    echo "$name promovida"
+    exit 0
   fi
+  echo "$name não promovida"
 done
-name=$(basename "$best" .json)
-echo "$name" > "$OUT/escolhida.txt"
-dir="$OUT/desafio-$name"
-[ -f "$dir/resultado.json" ] || python3 -m luna promote --candidate "$best" --offset 1000 \
-  --out "$dir"
-cat "$dir/resultado.json"

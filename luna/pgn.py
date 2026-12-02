@@ -24,6 +24,7 @@ _TERMINATION = {
     "fifty_moves": "normal",
     "seventyfive_moves": "normal",
     "max_plies": "adjudication",
+    "adjudication_material": "adjudication",
 }
 
 
