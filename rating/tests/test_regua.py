@@ -34,3 +34,42 @@ def test_observations_and_pairs():
     assert observations(rows)[0] == ("leela:16", None, 2300.0, 0.5)
     assert observations(rows)[1] == ("luna", "leela:16", 0.0, 1.0)
     assert pair_scores(rows) == {"leela:16": [0.5]}  # o par de 4 nós está incompleto
+
+
+# ------------------------------------------------- erro agrupado e livro (2026-12-02)
+
+
+def test_clustered_error_grows_when_games_are_copies():
+    from rating.regua import fit_clustered
+
+    cal = [("leela:4", None, 2200.0, s) for s in (1.0, 0.0) * 50]
+    base = [("luna", "leela:4", 0.0, s) for s in (1.0, 0.0, 1.0, 0.5)]
+    # 10 aberturas, cada uma repetida 8 vezes com o mesmo resultado (jogador determinístico).
+    luna = [o for o in base * 10 for _ in range(8)]
+    obs = cal + luna
+    distinct = list(range(len(cal))) + list(range(1000, 1000 + len(luna)))
+    copies = list(range(len(cal))) + [1000 + i // 8 for i in range(len(luna))]
+    model = fit_clustered(obs, distinct)["luna"][1]
+    grouped = fit_clustered(obs, copies)["luna"][1]
+    assert grouped > 1.4 * model
+
+
+def test_measure_uses_each_line_once_and_refuses_mixing_books(tmp_path, monkeypatch):
+    import json
+
+    import rating.regua as regua
+
+    jobs = []
+
+    def fake_run(next_job, path, workers, stop=lambda rows: False):
+        while (job := next_job([], {j["key"] for j in jobs})) is not None:
+            jobs.append(job)
+
+    monkeypatch.setattr(regua, "_run", fake_run)
+    regua.measure(tmp_path, "x", "f:f", pairs=40, workers=1, target=None, levels=(4,))
+    assert sorted({j["opening"] for j in jobs}) == list(range(40))
+    assert {j["livro"] for j in jobs} == {"caro-kann"}
+
+    (tmp_path / "luna-y.jsonl").write_text(json.dumps({"key": "4-0-0", "livro": "misto"}) + "\n")
+    with pytest.raises(ValueError):
+        regua.measure(tmp_path, "y", "f:f", pairs=1, workers=1, target=None, levels=(4,))

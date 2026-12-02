@@ -168,3 +168,25 @@ def test_old_configs_keep_the_full_elite_carry():
     d = EvolutionConfig().to_dict()
     del d["frozen"], d["elite_fresh"]
     assert EvolutionConfig.from_dict(d).elite_fresh is False
+
+
+# --------------------------------------------- hash de árvore do código (2026-12-02)
+
+
+def test_resume_refuses_a_frozen_run_when_the_code_tree_changed(tmp_path, monkeypatch):
+    import pytest
+
+    import luna.evolution as evolution
+
+    trees = {"luna": "a" * 40, "chess_engine": "b" * 40, "modificado": False}
+    monkeypatch.setattr(evolution, "code_trees", lambda: dict(trees))
+    run = tmp_path / "treino-y"
+    evolve(str(run), 1, _tiny(), workers=1, log=lambda _: None)
+    assert RunStorage(run).load_config()["code_trees"]["luna"] == "a" * 40
+    # Um commit só de documentação muda o SHA, mas não as árvores: retoma normalmente.
+    monkeypatch.setattr(evolution, "code_version", lambda: "outro-sha")
+    evolve(str(run), 1, workers=1, log=lambda _: None)
+    # Código do jogo diferente: erro.
+    trees["chess_engine"] = "c" * 40
+    with pytest.raises(RuntimeError):
+        evolve(str(run), 1, workers=1, log=lambda _: None)

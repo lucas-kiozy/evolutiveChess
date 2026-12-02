@@ -86,3 +86,19 @@ def test_positions_come_from_saved_games():
     moves = ["g1f3", "g8f6", "f3g1", "f6g8"] * 8  # sem capturas possíveis: tudo quieto
     positions = positions_from_games([{"moves": moves, "winner": "white"}], per_game=5)
     assert 0 < len(positions) <= 5 and all(p.target == 1.0 for p in positions)
+
+
+def test_load_games_reads_paired_jsonl_and_refuses_empty_dirs(tmp_path):
+    import json
+
+    import pytest
+
+    from luna.texel import load_games
+
+    game = {"moves": ["e2e4", "c7c6"], "winner": None}
+    (tmp_path / "pares.jsonl").write_text(json.dumps({"i": 0, "g1": game, "g2": game}) + "\n")
+    assert len(load_games([str(tmp_path)])) == 2
+    empty = tmp_path / "vazio"
+    empty.mkdir()
+    with pytest.raises(ValueError):
+        load_games([str(empty)])

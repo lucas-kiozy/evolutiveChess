@@ -2,13 +2,14 @@
 
 Um jogo de xadrez em Python com uma inteligência evolutiva chamada **Luna**. A Luna aprende jogando contra outras Lunas, em várias partidas em paralelo, e cada geração seleciona os melhores descendentes por algoritmo genético. A Luna passa a jogar no [Lichess](https://lichess.org/), uma partida por vez, quando houver um caminho claro para o seu aperfeiçoamento: um treino que jogue nas mesmas condições das partidas oficiais e uma medida de força confiável para mostrar se cada nova versão melhorou. A meta inicial de rating (~1600) já foi superada.
 
-> **Status atual (2026-11-30):** as etapas 1 a 3 estão no `main`: o motor de xadrez com todas as regras e a Luna evoluindo por self-play paralelo. A medição de rating e o bot do Lichess também estão no `main`.
+> **Status atual (2026-12-02):** as etapas 1 a 3 estão no `main`: o motor de xadrez com todas as regras e a Luna evoluindo por self-play paralelo. A medição de rating e o bot do Lichess também estão no `main`.
 >
 > - **Luna oficial:** `luna-v5`, promovida em 2026-11-20 depois de vencer a `luna-v4` por +25 ± 10 Elo na catraca (indicada em `luna/versions/oficial.txt`). Uma candidata só substitui a oficial se vencer o match de promoção.
 > - **Busca nas partidas oficiais:** orçamento de tempo (até 20 s na grande maioria dos lances, no máximo 5 lances por partida acima disso) e poda por lance nulo, que fez +77 Elo (IC 95%: +11 a +149) em 64 partidas pareadas. O lance nulo ainda não passou pela catraca.
 > - **LMR e janelas de aspiração:** implementadas, mas desligadas. O LMR mediu −44 Elo (IC 95%: −116 a +25) e a aspiração 0 Elo (IC 95%: −43 a +43), ambos inconclusivos.
-> - **Treino:** o `treino-v5` (a partir da `luna-v5`, com lance nulo ligado) está em andamento e para quando a geração 18 fechar; em 2026-11-30 estavam fechadas 7 gerações. Ainda é cedo para dizer se está evoluindo.
-> - **Rating:** a régua da Leela Chess Zero mediu a `luna-v5` em 2308 ± 36; contra o Stockfish 16 ela mede 2043 ± 49. **Os dois números têm incerteza maior do que parece:** a régua usa só 8 aberturas e repete partidas (o erro real fica entre ±45 e ±68), as duas escalas não fecham entre si, e as duas medições são de antes do lance nulo. Por isso ainda não há um rating único publicado para a Luna atual.
+> - **Treino:** o `treino-v5` (a partir da `luna-v5`, com lance nulo ligado) parou na geração 18 e foi encerrado. A melhor candidata perdeu a catraca contra a `luna-v5` (−19 ± 19 Elo, H0), e a população não melhorou nem nas condições do próprio treino: a seleção quase não enxerga diferenças de força. O próximo passo é medir o efeito típico das mutações e escolher entre SPSA e um `treino-v6` com mais partidas por Luna e a oficial como âncora fixa.
+> - **Aberturas dos testes:** desde 2026-12-02, a régua, a catraca e o treino usam um livro só com 1.e4 c6 (40 linhas da Caro-Kann), para a Luna ficar especialista em 1.e4 e na Caro-Kann.
+> - **Rating:** o rating oficial é o do Stockfish (decisão de 2026-12-02): a `luna-v5` mede 2043 ± 49, ainda sem lance nulo. A régua da Leela Chess Zero mediu 2308 ± 36 (±45 com o erro agrupado por abertura). **Os dois números têm incerteza maior do que parece:** a régua usa só 8 aberturas e repete partidas (o erro real fica entre ±45 e ±68), as duas escalas não fecham entre si, e as duas medições são de antes do lance nulo. Por isso ainda não há um rating único publicado para a Luna atual.
 > - **Tabuleiro:** o tabuleiro em HTML/JS para jogar contra a Luna joga com a `luna-v5` e reproduz a busca do Python lance a lance, mas ainda está fora do repositório e mostra o rating antigo da `luna-v4`.
 > - **Revisão de código de 2026-11-30:** quatro especialistas (ciência da computação, estatística, física e bioinformática) revisaram todo o código. O motor está correto e o treino é reprodutível. O problema principal é que o treino ainda não joga como a Luna oficial (profundidade fixa de 2 a 5 contra ~6 camadas nas oficiais), então os genes de busca são selecionados na condição errada. As próximas correções estão no backlog de [docs/STATUS.md](docs/STATUS.md).
 >
@@ -20,7 +21,7 @@ Um jogo de xadrez em Python com uma inteligência evolutiva chamada **Luna**. A 
 |---|-------|--------|
 | 1 | Jogo de xadrez funcional com todas as regras validadas | **Concluída** ([PR #2](https://github.com/lucas-kiozy/evolutiveChess/pull/2)) |
 | 2 | Luna: IA evolutiva com algoritmo genético | **Concluída** ([PR #1](https://github.com/lucas-kiozy/evolutiveChess/pull/1)) |
-| 3 | Self-play paralelo: Luna contra Luna, seleção dos melhores descendentes | **Concluída** ([PR #1](https://github.com/lucas-kiozy/evolutiveChess/pull/1)); `treino-v5` em andamento até a geração 18 |
+| 3 | Self-play paralelo: Luna contra Luna, seleção dos melhores descendentes | **Concluída** ([PR #1](https://github.com/lucas-kiozy/evolutiveChess/pull/1)); `treino-v5` encerrado na geração 18 |
 | 4 | Medição de rating (meta inicial: ~1600) | **Meta atingida:** a `luna-v5` mede 2043 ± 49 contra o Stockfish e 2308 ± 36 na régua da Leela; falta uma medida única e confiável da Luna atual, com lance nulo |
 | 5 | Luna jogando no Lichess, partida a partida, e evoluindo | Em andamento: bot pronto e ligado à Luna oficial; a Luna entra quando houver um caminho claro de aperfeiçoamento. Falta também a conta BOT do Lucas |
 

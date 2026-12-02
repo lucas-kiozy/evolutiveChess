@@ -1,11 +1,11 @@
 # Relatório de status do projeto
 
-**Última atualização:** 2026-11-30 (status geral, revisão de código dos especialistas e novo critério para o Lichess)
+**Última atualização:** 2026-12-02 (fim do `treino-v5` e da catraca v5, reavaliação dos especialistas, livro Caro-Kann e PR de registro)
 **Atualizado por:** agente de documentação ([.claude/agents/documentador.md](../.claude/agents/documentador.md))
 
 Este relatório é atualizado depois de cada alteração concluída no repositório. Itens de PRs ainda em revisão aparecem como `[~]` e só passam a `[x]` quando o PR é mergeado no `main`.
 
-**Último commit do `main` coberto:** `6e99409`
+**Último commit do `main` coberto:** `7a029d6`
 
 Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ ]` não iniciado
 
@@ -18,7 +18,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 | 0 | Base do projeto (repositório, documentação, frentes de trabalho) | **Concluída** | Pacote, testes e CI no `main` pelo [PR #5](https://github.com/lucas-kiozy/evolutiveChess/pull/5); falta só o lint bloqueante |
 | 1 | Jogo de xadrez com regras validadas | **Concluída** | Motor mergeado no `main` pelo [PR #2](https://github.com/lucas-kiozy/evolutiveChess/pull/2) |
 | 2 | Luna: IA evolutiva com algoritmo genético | **Concluída** | Luna no `main` pelo [PR #1](https://github.com/lucas-kiozy/evolutiveChess/pull/1); 21 genes desde o [PR #11](https://github.com/lucas-kiozy/evolutiveChess/pull/11); Luna oficial `luna-v5` desde o [PR #24](https://github.com/lucas-kiozy/evolutiveChess/pull/24) |
-| 3 | Self-play paralelo e seleção de descendentes | **Concluída** | Laço no `main` pelo [PR #1](https://github.com/lucas-kiozy/evolutiveChess/pull/1); 7.000 partidas de treino até a geração 32; catraca de promoção e ordenação por Bradley–Terry desde o [PR #11](https://github.com/lucas-kiozy/evolutiveChess/pull/11); `treino-v5` (com lance nulo) em andamento até a geração 18, com 7 gerações fechadas em 2026-11-30 |
+| 3 | Self-play paralelo e seleção de descendentes | **Concluída** | Laço no `main` pelo [PR #1](https://github.com/lucas-kiozy/evolutiveChess/pull/1); 7.000 partidas de treino até a geração 32; catraca de promoção e ordenação por Bradley–Terry desde o [PR #11](https://github.com/lucas-kiozy/evolutiveChess/pull/11); `treino-v5` (com lance nulo) parado na geração 18 e encerrado; a candidata `v5-g0018` perdeu a catraca contra a `luna-v5` (H0) |
 | 4 | Medição de rating (meta ~1600) | **Meta atingida** | A `luna-v4` mede 1936 ± 47 (IC 90%: 1859 a 2013) em profundidade 3: o limite inferior passa de 1600. Desde o [PR #24](https://github.com/lucas-kiozy/evolutiveChess/pull/24), a oficial é a `luna-v5`, que venceu a `luna-v4` por +25 ± 10 Elo e mede 2043 ± 49 contra o Stockfish e 2308 ± 36 na régua da Leela. As duas medições são de antes do lance nulo e a régua subestima o erro (revisão de 2026-11-30); falta um rating único e confiável da Luna atual |
 | 5 | Luna jogando no Lichess | Em andamento | Bot no `main` pelo [PR #4](https://github.com/lucas-kiozy/evolutiveChess/pull/4), com orçamento de tempo de 20 s, 1.e4/1...c6, sorteio pequeno e desafio 15+5 desde o [PR #25](https://github.com/lucas-kiozy/evolutiveChess/pull/25). Novo critério (2026-11-30): a Luna entra no Lichess quando houver um caminho claro para o seu aperfeiçoamento (treino nas condições oficiais e medida de força confiável). Falta também o Lucas criar a conta BOT e o token, o [PR #14](https://github.com/lucas-kiozy/evolutiveChess/pull/14) (desistência e ritmo no Lichess) e o aprendizado online |
 
@@ -174,7 +174,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
   - **elite sem ruído congelado**: a elite recém-eleita não leva as partidas que a elegeram. Simulação antes (`tools/simular_elite.py`, 200 repetições): resposta igual, e as cópias da elite que seguem no top-2 caem de ~29% para ~12%
   - **catraca pré-registrada** ([docs/CATRACA.md](CATRACA.md)): semente nova por desafio, confirmação com pares novos depois de um H1, Elo corrigido pela parada, desafio retomável (`--out`) e script de pré-seleção no repositório (`tools/catraca.sh`)
   - `tools/confronto_genes.py`: confronto controlado de um gene com clones, no treino e nas condições oficiais (efeito de `check_extension` e sensibilidade à profundidade). Fica para depois da régua de rating, para não disputar CPU
-- [~] Treino-v5 com as condições congeladas acima, a partir da `luna-v5`, **com a poda por lance nulo ligada** (decisão do Lucas em 2026-11-29, antes da primeira geração), para os genes de busca evoluírem na mesma busca das partidas oficiais. Configuração recriada no código do PR #28 (`72315c0`), com a mesma população inicial; a anterior, sem lance nulo e nunca rodada, ficou em `luna-treinos/treino-v5-sem-nulo/`. Em andamento: 7 gerações fechadas em 2026-11-30; para quando a geração 18 fechar (decisão do Lucas em 2026-11-30). A revisão de 2026-11-30 mostrou que, com profundidade fixa, o lance nulo só poda 16% dos nós e não mudou o lance em 30 posições, e que o `treino_v5.py` que liga o lance nulo está fora do repositório
+- [x] Treino-v5 com as condições congeladas acima, a partir da `luna-v5`, **com a poda por lance nulo ligada** (decisão do Lucas em 2026-11-29, antes da primeira geração), para os genes de busca evoluírem na mesma busca das partidas oficiais. Configuração recriada no código do PR #28 (`72315c0`), com a mesma população inicial; a anterior, sem lance nulo e nunca rodada, ficou em `luna-treinos/treino-v5-sem-nulo/`. Parado na geração 18 (decisão do Lucas em 2026-11-30) e encerrado (decisão de 2026-12-02). Catraca v5: pré-seleção das gerações 14 a 18 e desafio da `v5-g0018` contra a `luna-v5`: 252 partidas, 93-52-107, −19 ± 19 Elo, LLR −2,98, **H0: não promovida** (Elo corrigido −9). A reavaliação de 2026-12-02 mostrou que a população não melhorou nem nas condições do próprio treino (−0,1 ± 2,4 Elo por geração, confiabilidade média do ranking 0,09): a causa principal é o sinal fraco da seleção, e não a profundidade. A revisão de 2026-11-30 mostrou que, com profundidade fixa, o lance nulo só poda 16% dos nós e não mudou o lance em 30 posições, e que o `treino_v5.py` que liga o lance nulo está fora do repositório
 - [ ] Confronto controlado de `check_extension` (1 contra 2 contra 3, fundos `luna-v5` e `g0047-i00`, ~343 pares cada, ~16 a 20 h), depois da régua de rating
 - [x] Régua de rating contra a Leela de 4 e 16 nós (`python -m rating.regua`, decisão do Lucas em 2026-11-27): calibração de 100 partidas por nível contra o Stockfish, e a Luna em pares de cores trocadas contra cada nível, com Bradley–Terry conjunto. Primeira medição: Leela de 4 nós 2233 ± 32, de 16 nós 2355 ± 31 e **luna-v5 2308 ± 36** (96 partidas por nível: 52-7-37 e 37-15-44). O Lucas ficou com ±35 em vez de estender a calibração para chegar a ±25 — [PR #27](https://github.com/lucas-kiozy/evolutiveChess/pull/27)
 - [x] Busca: poda por lance nulo (Beal 1990; Donninger 1993), com R = 2 (3 a partir de 6 meios-lances restantes), fora de xeque, sem dois lances nulos seguidos e só com peças além de peões. Testada sozinha, com a `luna-v5` e o orçamento de tempo dos dois lados: 32-14-18 em 64 partidas pareadas, **+77 Elo (IC 95%: +11 a +149)**. Ligada nas partidas oficiais e, desde 2026-11-29, no `treino-v5`. Ressalva da revisão de 2026-11-30: o resultado não sobrevive à correção para 3 testes (Holm p = 0,11) e ainda não passou pela catraca — [PR #27](https://github.com/lucas-kiozy/evolutiveChess/pull/27)
@@ -189,7 +189,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
   5. "Texel nos pesos, AG na busca" não existe no código: o AG ainda muta os 21 genes
   6. a seleção continua quase cega (confiabilidade do ranking de 0 a 0,21) e sem âncora fixa por geração
 - [ ] Medir em confronto controlado se os genes de busca mudam de efeito entre profundidade 4 e 6 e, se mudarem, abrir um `treino-v6` alinhado às condições oficiais (recomendação da revisão de 2026-11-30; decisão do Lucas)
-- [ ] Levar o `treino_v5.py` para o repositório e corrigir `TRAINING_SEARCH`, o confronto de genes, os comentários, o `PROTOCOL` da catraca (busca e SHA) e o `code_version` (incluir `chess_engine/`) (revisão de 2026-11-30)
+- [~] Registro (PR de registro de 2026-12-02): `code_version` inclui `chess_engine/`, e o treino grava os hashes de árvore de `luna/` e `chess_engine/` e recusa retomar um treino congelado se eles mudarem (commits só de documentação não bloqueiam); comentários do lance nulo e do limite de nós corrigidos. Falta, nos PRs seguintes: `treino_v5.py` no repositório, `TRAINING_SEARCH`, confronto de genes e `PROTOCOL` da catraca com busca e hashes
 - [ ] Confirmar o lance nulo pela catraca, mantendo-o ligado enquanto isso (revisão de 2026-11-30)
 - [ ] Testar os pesos do Texel em partidas e, se passarem, tirar esses pesos da mutação do AG (revisão de 2026-11-30)
 - [ ] Levar o tabuleiro HTML/JS para o repositório e atualizar o rating e a versão que ele mostra (hoje joga com a `luna-v5`, mas mostra os 1936 ± 47 da `luna-v4`) (revisão de 2026-11-30)
@@ -215,7 +215,7 @@ No `main` desde 2026-10-07 pelo [PR #4](https://github.com/lucas-kiozy/evolutive
 - [x] Adversário de referência: Stockfish com `UCI_Elo` calibrado (piso de 1320, o mínimo do Stockfish)
 - [x] Séries de partidas em paralelo contra esse adversário
 - [x] Estimativa do rating por máxima verossimilhança no modelo de Elo, com intervalo de confiança de 90%
-- [ ] Corrigir a régua para usar as 40 aberturas, remedir a `luna-v5` com lance nulo e publicar um único rating com o erro corrigido (revisão de 2026-11-30: a régua atual repete cerca de 60% das partidas, o erro real fica entre ±45 e ±68, e 2308 na Leela contra 2043 no Stockfish é uma diferença de ≈4σ)
+- [~] Régua com as 40 aberturas do livro (uma vez cada), livro escolhido por `--livro` (padrão `caro-kann`), erro agrupado por abertura no relatório e na parada (a medição antiga da `luna-v5` passa de ±36 para ±45 agrupado), e recusa de misturar livros na mesma medição (PR de registro de 2026-12-02). Falta rodar: remedir a `luna-v5` com lance nulo e o livro Caro-Kann. Item original: corrigir a régua para usar as 40 aberturas, remedir a `luna-v5` com lance nulo e publicar um único rating com o erro corrigido (revisão de 2026-11-30: a régua atual repete cerca de 60% das partidas, o erro real fica entre ±45 e ±68, e 2308 na Leela contra 2043 no Stockfish é uma diferença de ≈4σ)
 - [x] Critério "pronta para o Lichess": limite inferior do IC 90% maior ou igual a 1600
 - [x] Interface comum de jogador: `choose_move(fen, lances_uci) -> uci`
 - [x] Primeira medição, da `luna-v1`: 60 partidas contra Stockfish 16 com Elo limitado (12 vitórias, 18 empates, 30 derrotas, 35% dos pontos). Estimativa de 1216 ± 47 (IC 90%: 1139 a 1293) na escala CCRL/UCI_Elo. Como o intervalo inteiro fica abaixo de 1320, o piso do Stockfish, a conclusão firme é "abaixo de ~1320". Essa escala não é a do Lichess
@@ -283,6 +283,11 @@ No `main` desde 2026-10-07 pelo [PR #4](https://github.com/lucas-kiozy/evolutive
 | 2026-11-28 | Régua da Leela com 100 partidas de calibração por nível (erro de cerca de ±35 no rating), sem estender para ±25 | Lucas |
 | 2026-11-30 | A Luna passa a jogar no Lichess quando houver um caminho claro para o seu aperfeiçoamento (treino nas condições oficiais e medida de força confiável), no lugar do critério de rating ~1600 | Lucas |
 | 2026-11-30 | Parar o `treino-v5` quando a geração 18 fechar | Lucas |
+| 2026-12-02 | Encerrar o `treino-v5`; medir o efeito típico das mutações antes de escolher entre SPSA e um `treino-v6`; acelerar a busca em paralelo | Lucas |
+| 2026-12-02 | Catraca em duas etapas: SPRT [0, +15] com confirmação no ritmo do treino (a ~3 s por lance para genes de busca) e SPRT [−10, +15] no ritmo oficial; adjudicação por material no meio-lance 200; lance nulo confirmado por não inferioridade, SPRT [−15, +5] | Lucas |
+| 2026-12-02 | Rating oficial na escala do Stockfish; os resultados dos treinos também são medidos na régua da Leela | Lucas |
+| 2026-12-02 | Livro dos testes de comparação (régua, triagem, catraca e treino) só com 1.e4 c6: 40 linhas da Caro-Kann, para a Luna ficar especialista em 1.e4 e na Caro-Kann | Lucas |
+| 2026-12-02 | `check_bonus` continua com o AG/SPSA quando os pesos do Texel forem travados; tabuleiro entra no repositório | Lucas |
 | 2026-11-28 | Aplicar as recomendações da revisão do AG: treino-v5 congelado (nós, pareamento, faixas maiores), Texel nos pesos e CMA-ES depois, AG nos genes de busca, catraca pré-registrada com confirmação, sem bônus da desistência no ranking, elite sem ruído congelado (testada antes por simulação), confronto controlado de `check_extension` e sensibilidade à profundidade antes de treinar nas condições oficiais | Lucas |
 
 ---
@@ -292,7 +297,7 @@ No `main` desde 2026-10-07 pelo [PR #4](https://github.com/lucas-kiozy/evolutive
 Pontos que precisam de decisão do Lucas ou da frente responsável antes ou durante a implementação:
 
 1. **Como a Luna aprende com as partidas do Lichess.** No self-play há uma população inteira; no Lichess joga uma Luna por vez. Falta definir como os resultados online alimentam a evolução.
-2. **Recomendações da revisão de código de 2026-11-30** (detalhes na etapa 3): alinhar o treino às condições oficiais com um `treino-v6` (depois de medir o efeito dos genes de busca entre profundidade 4 e 6) ou manter o `treino-v5`; levar o `treino_v5.py` para o repositório; corrigir a régua e remedir a `luna-v5`; confirmar o lance nulo pela catraca; testar o Texel em partidas; levar o tabuleiro para o repositório. A recomendação dos especialistas é "sim" para todas, nessa ordem de prioridade.
+2. **Proposta de implementação de 2026-12-02** (`revisoes/especialistas-codigo-2026-11-30/reavaliacao-2026-12-02/` na pasta compartilhada: proposta corrigida, alternativas da catraca e adendo do livro Caro-Kann). As decisões do Lucas estão na tabela acima. Ordem: PR de registro (este), régua, PR da catraca (busca por jogador, protocolo novo, adjudicação, medição do efeito das mutações), lance nulo por não inferioridade, PR do treino (âncora fixa, máscara de genes, faixas com hash, livro congelado), Texel com alvo do Stockfish, tabuleiro.
 
 ---
 
@@ -355,3 +360,4 @@ Pontos que precisam de decisão do Lucas ou da frente responsável antes ou dura
 | 2026-11-28 | PR #25 aberto: orçamento de tempo validado em 128 partidas, 1.e4/1...c6, sorteio no Lichess e 15+5; decisões de 2026-11-27 e novo backlog de busca, régua de rating e Texel |
 | 2026-11-28 | PR #25 mergeado; revisão do AG por especialistas e PR da revisão aberto (treino congelado, pareamento, faixas, elite, catraca, Texel) |
 | 2026-11-30 | Status geral (PRs #26 a #29 no `main`, `treino-v5` com 7 gerações), revisão de código dos especialistas, novo critério para o Lichess e decisões em aberto da revisão (PR #30) |
+| 2026-12-02 | Fim do `treino-v5` (g18) e H0 da catraca v5; reavaliação dos especialistas; decisões de 2026-12-02; livro Caro-Kann, régua com 40 aberturas e erro agrupado, hashes de árvore do código e leitor do Texel (PR de registro) |
