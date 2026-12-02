@@ -120,3 +120,35 @@ def test_run_ratchet_promotes_only_after_both_stages(monkeypatch, tmp_path, edge
     assert (out["etapa2"] is not None) is promoted
     saved = json.loads((tmp_path / "resultado-catraca.json").read_text())
     assert saved["protocol"] == PROTOCOL and saved["promoted"] is promoted
+
+
+def test_pairs_are_saved_one_by_one_and_resume_mid_batch(monkeypatch, tmp_path):
+    """Um processo morto no meio de um lote não perde os pares que já terminaram."""
+    calls = []
+
+    def dies_on_third(args):
+        calls.append(args)
+        if len(calls) == 3:
+            raise KeyboardInterrupt  # o processo morre no meio do lote
+        return 1.0, 0.5, {}, {}
+
+    monkeypatch.setattr(promotion, "_pair_task", dies_on_third)
+    a = Genome(dict(Genome.reference().genes), id="cand")
+    b = Genome(dict(Genome.reference().genes), id="ofic")
+    cfg = PromotionConfig(max_games=40, sequential=False, out_dir=str(tmp_path))
+    with pytest.raises(KeyboardInterrupt):
+        run_promotion_match(a, b, cfg, workers=1, log=lambda _: None)
+    rows = [json.loads(x) for x in (tmp_path / "pares.jsonl").read_text().splitlines()]
+    assert [r["i"] for r in rows] == [0, 1]
+
+    seen = []
+
+    def ok(args):
+        seen.append(args[4])
+        return 1.0, 0.5, {}, {}
+
+    monkeypatch.setattr(promotion, "_pair_task", ok)
+    r = run_promotion_match(a, b, cfg, workers=1, log=lambda _: None)
+    rows = [json.loads(x) for x in (tmp_path / "pares.jsonl").read_text().splitlines()]
+    assert [r["i"] for r in rows] == list(range(20))
+    assert len(seen) == 18 and r.games == 40
