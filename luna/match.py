@@ -26,6 +26,11 @@ class MatchConfig:
     # seguidos, sem empate forçado à vista. resign_moves = 0 desliga.
     resign_score: float = RESIGN_SCORE
     resign_moves: int = RESIGN_MOVES
+    # Adjudicação por material no limite de meios-lances (protocolo da catraca de
+    # 2026-12-02): se a partida chega a ``max_plies`` e um lado tem pelo menos tantos
+    # pontos de material a mais (1/3/3/5/9) e ainda tem alguma peça além de peões, ele
+    # vence ("adjudication_material"). None = desligada (empate por limite, como antes).
+    adjudicate_material: Optional[int] = None
 
 
 @dataclass
@@ -106,7 +111,7 @@ def play_game(
     if resigned is not None:
         winner, termination = ("black" if resigned else "white"), "resignation"
     elif outcome is None:
-        winner, termination = None, "max_plies"
+        winner, termination = _adjudicate(state, config.adjudicate_material)
     else:
         winner = None if outcome.winner is None else ("white" if outcome.winner else "black")
         termination = outcome.termination
@@ -115,9 +120,7 @@ def play_game(
     if termination == "checkmate":
         mate_moves = (plies + 1) // 2 if winner == "white" else plies // 2
 
-    balance = 0
-    for _, piece, is_white in state.pieces():
-        balance += _STANDARD_VALUE[piece] if is_white else -_STANDARD_VALUE[piece]
+    balance = _material_balance(state)
 
     return GameRecord(
         white_id=white.id,
@@ -133,3 +136,23 @@ def play_game(
         white_captures=captures[True],
         black_captures=captures[False],
     )
+
+
+def _material_balance(state) -> int:
+    """Material das brancas menos o das pretas, na escala 1/3/3/5/9."""
+    balance = 0
+    for _, piece, is_white in state.pieces():
+        balance += _STANDARD_VALUE[piece] if is_white else -_STANDARD_VALUE[piece]
+    return balance
+
+
+def _adjudicate(state, threshold: Optional[int]) -> tuple[Optional[str], str]:
+    """Resultado de uma partida que chegou ao limite de meios-lances."""
+    if threshold is None:
+        return None, "max_plies"
+    balance = _material_balance(state)
+    if balance >= threshold and state.has_non_pawn_material(True):
+        return "white", "adjudication_material"
+    if -balance >= threshold and state.has_non_pawn_material(False):
+        return "black", "adjudication_material"
+    return None, "max_plies"

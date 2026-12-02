@@ -31,7 +31,7 @@ import random
 import subprocess
 import time
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -60,6 +60,10 @@ TRAINING_NODE_LIMIT = 200_000
 TRAINING_SEARCH = SearchConfig(
     depth=2, noise=5.0, schedule=TRAINING_SCHEDULE, node_limit=TRAINING_NODE_LIMIT
 )
+#: Busca do treino-v5 (``luna-treinos/treino_v5.py``): a do treino com a poda por lance
+#: nulo ligada (decisão do Lucas em 2026-11-29). É a busca "treino" da etapa rápida da
+#: catraca e do confronto de genes.
+TRAINING_SEARCH_V5 = replace(TRAINING_SEARCH, null_move=True)
 #: Busca dos treinos até o treino-v4, com ``MOVE_TIME_LIMIT`` (14 s) por lance.
 LEGACY_TRAINING_SEARCH = SearchConfig(
     depth=2, noise=5.0, schedule=TRAINING_SCHEDULE, time_limit=MOVE_TIME_LIMIT

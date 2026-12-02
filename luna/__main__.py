@@ -7,7 +7,9 @@ Exemplos::
     python -m luna show --run-dir luna/runs/default
     python -m luna export --run-dir luna/runs/default --name luna-v1   # salva a melhor como versão
     python -m luna versions                                            # lista as versões salvas
-    python -m luna promote --run-dir luna/runs/default --name luna-v3  # catraca de promoção
+    python -m luna promote --run-dir luna/runs/default --name luna-v3  # um teste da catraca
+    python -m luna catraca --candidate cand.json --name luna-v6 --etapa1 treino \\
+        --out desafios/luna-v6                                         # catraca em duas etapas
 """
 
 from __future__ import annotations
@@ -133,6 +135,37 @@ def main(argv: list[str] | None = None) -> None:
         help="joga exatamente --max-games, sem parar pelo teste e sem promover (pré-seleção)",
     )
     p.add_argument("--report", help="JSON com o resultado e as partidas do match")
+    p.add_argument("--elo0", type=float, default=0.0, help="H0 do teste sequencial, em Elo")
+    _common_test_args(p)
+    p.add_argument(
+        "--busca",
+        help="busca dos dois lados: treino, oficial, tempo:S ou config.json (padrão: oficial)",
+    )
+    p.add_argument(
+        "--busca-candidata",
+        help="busca só da candidata (para comparar buscas com o mesmo genoma)",
+    )
+
+    c = sub.add_parser(
+        "catraca",
+        help="catraca em duas etapas (protocolo de 2026-12-02): rápida e depois oficial",
+    )
+    c.add_argument("--candidate", help="versão candidata (nome ou caminho)")
+    c.add_argument("--run-dir", help="ou: a melhor Luna de uma geração deste treino")
+    c.add_argument("--generation", type=int, help="padrão: a última avaliada")
+    c.add_argument("--name", help="nome da versão salva em luna/versions se for promovida")
+    c.add_argument("--notes", default="")
+    c.add_argument("--official", help="padrão: a de luna/versions/oficial.txt")
+    c.add_argument(
+        "--etapa1",
+        required=True,
+        help="busca da etapa rápida: treino (pesos da avaliação), tempo:3 (genes de busca) "
+        "ou um config.json de treino",
+    )
+    c.add_argument("--workers", type=int, default=0, help="0 = número de CPUs")
+    c.add_argument("--seed", help="semente fixa; padrão: a do desafio")
+    c.add_argument("--out", required=True, help="pasta dos pares e do resultado (retomável)")
+    _common_test_args(c)
 
     args = parser.parse_args(argv)
     if args.command == "export":
@@ -145,6 +178,9 @@ def main(argv: list[str] | None = None) -> None:
         return
     if args.command == "promote":
         _promote(args)
+        return
+    if args.command == "catraca":
+        _ratchet(args)
         return
     if args.command == "versions":
         from luna.versions import list_versions
@@ -199,9 +235,18 @@ def main(argv: list[str] | None = None) -> None:
             print("Melhor genoma:", json.dumps(best.to_dict(), ensure_ascii=False, indent=2))
 
 
-def _promote(args: argparse.Namespace) -> None:
+def _common_test_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--livro", default="caro-kann", help="livro de aberturas (luna.openings)")
+    p.add_argument(
+        "--sem-adjudicacao",
+        action="store_true",
+        help="empate no limite de meios-lances, sem adjudicar pelo material",
+    )
+
+
+def _load_challenge(args: argparse.Namespace):
+    """(versão candidata, versão oficial, já salva em luna/versions)."""
     from luna import versions as v
-    from luna.promotion import PromotionConfig, run_promotion_match
 
     official = v.load_version(args.official or v.official_name())
     if bool(args.candidate) == bool(args.run_dir):
@@ -221,7 +266,22 @@ def _promote(args: argparse.Namespace) -> None:
     already_stored = stored.exists() and v.load_version(stored).genome.genes == genes
     if stored.exists() and not already_stored:
         raise SystemExit(f"Já existe outra versão chamada {candidate.name}; use --name.")
+    return candidate, official, already_stored
+
+
+def _adjudicate(args: argparse.Namespace):
+    from luna.promotion import ADJUDICATE_MATERIAL
+
+    return None if args.sem_adjudicacao else ADJUDICATE_MATERIAL
+
+
+def _promote(args: argparse.Namespace) -> None:
+    from luna import versions as v
+    from luna.promotion import PromotionConfig, parse_search, run_promotion_match
+
+    candidate, official, already_stored = _load_challenge(args)
     config = PromotionConfig(
+        elo0=args.elo0,
         elo1=args.elo1,
         max_games=args.max_games,
         depth=args.depth,
@@ -232,6 +292,10 @@ def _promote(args: argparse.Namespace) -> None:
         sequential=not args.fixo,
         offset=args.offset,
         out_dir=args.out,
+        book=args.livro,
+        search=parse_search(args.busca) if args.busca else None,
+        candidate_search=parse_search(args.busca_candidata) if args.busca_candidata else None,
+        adjudicate_material=_adjudicate(args),
     )
     depth = args.depth if args.depth is not None else "2/4/5 por lance"
     limit = f", até {args.time_limit:g} s por lance" if args.time_limit else ""
@@ -265,6 +329,36 @@ def _promote(args: argparse.Namespace) -> None:
         f"Promovida: {candidate.name} fez {result.score:.1%} em {result.games} partidas "
         f"(Elo {result.elo:+.0f} ± {result.elo_error:.0f}) e agora é a Luna oficial."
     )
+
+
+def _ratchet(args: argparse.Namespace) -> None:
+    from luna import versions as v
+    from luna.promotion import parse_search, run_ratchet
+
+    candidate, official, already_stored = _load_challenge(args)
+    print(f"Catraca em duas etapas: {candidate.name} contra a oficial {official.name}")
+    summary = run_ratchet(
+        Genome(dict(candidate.genome.genes), id=candidate.name),
+        Genome(dict(official.genome.genes), id=official.name),
+        parse_search(args.etapa1),
+        workers=args.workers,
+        seed=args.seed,
+        out_dir=args.out,
+        book=args.livro,
+        adjudicate_material=_adjudicate(args),
+    )
+    e1, e2 = summary["etapa1"], summary["etapa2"]
+    print(f"Etapa rápida: {e1['decision']}, Elo {e1['elo']:+.0f} ± {e1['elo_error']:.0f}")
+    if e2 is not None:
+        print(f"Etapa oficial: {e2['decision']}, Elo {e2['elo']:+.0f} ± {e2['elo_error']:.0f}")
+    if not summary["promoted"]:
+        print(f"Não promovida. A oficial continua {official.name}.")
+        return
+    if not already_stored:
+        candidate.source["promotion"] = summary
+        v.save_version(candidate)
+    v.set_official(candidate.name)
+    print(f"Promovida: {candidate.name} agora é a Luna oficial.")
 
 
 if __name__ == "__main__":

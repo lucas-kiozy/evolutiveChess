@@ -7,9 +7,10 @@ livro e mesmos lances aleatórios nas duas partidas do par, cores trocadas. Como
 outros genes são iguais, a diferença de Elo é o efeito do gene naquele fundo genético,
 sem a confusão do parentesco que existe nos dados do treino.
 
-Com ``--condicoes treino oficial`` o mesmo confronto roda nas duas buscas (treino:
-escala 2/3/4/5, limite de nós, ruído 5; oficial: escala 2/4/5, orçamento de 20 s, sem
-ruído). A diferença entre os dois efeitos mede se o valor bom no treino continua bom
+Com ``--condicoes treino oficial`` o mesmo confronto roda nas duas buscas (treino: a do
+treino-v5, escala 2/3/4/5, limite de nós, ruído 5 e lance nulo; oficial: escala 2/4/5,
+orçamento de 20 s, sem ruído). Até 2026-12-02 a condição "treino" não tinha o lance nulo
+do treino-v5. A diferença entre os dois efeitos mede se o valor bom no treino continua bom
 nas partidas oficiais (interação genótipo x ambiente).
 
 Tamanho: com a dispersão de pares da catraca da g45 (0,266 por par), 343 pares dão erro
@@ -28,15 +29,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from luna import promotion  # noqa: E402
-from luna.evolution import TRAINING_SEARCH  # noqa: E402
+from luna.evolution import TRAINING_SEARCH_V5  # noqa: E402
 from luna.genome import GENE_SPECS, Genome  # noqa: E402
-from luna.match import MatchConfig  # noqa: E402
 from luna.versions import load_version  # noqa: E402
 
 CONDITIONS = ("treino", "oficial")
@@ -48,15 +48,10 @@ class GeneMatchConfig(promotion.PromotionConfig):
 
     condition: str = "treino"
 
-    def match_config(self) -> MatchConfig:
-        if self.condition == "oficial":
-            return super().match_config()
-        return MatchConfig(
-            search=TRAINING_SEARCH,
-            max_plies=self.max_plies,
-            random_opening_plies=self.random_plies,
-            backend=self.backend,
-        )
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.condition == "treino" and self.search is None:
+            self.search = asdict(TRAINING_SEARCH_V5)
 
 
 def variant(base: Genome, gene: str, value: float, name: str) -> Genome:

@@ -37,6 +37,14 @@ Protocolo pré-registrado (revisão do AG de 2026-11-28, aprovada pelo Lucas; ve
 - **regras fixas**: os parâmetros do teste não mudam durante um desafio. Uma correção
   do teste vale só para desafios novos, com nova versão de ``PROTOCOL``.
 
+Protocolo de 2026-12-02 (reavaliação dos especialistas, aprovada pelo Lucas; ver
+``docs/CATRACA.md``): a catraca passa a ter **duas etapas** (``run_ratchet``). A etapa
+rápida (SPRT [0, +15] com confirmação, numa busca barata: a do treino, ou ~3 s por lance
+para genes de busca) mede o ganho; a etapa oficial (SPRT [-10, +15], sem confirmação,
+pares novos) confirma que ele vai na direção certa nas condições oficiais. As partidas
+saem do livro ``caro-kann`` (só 1.e4 c6) e as que chegam a 200 meios-lances são
+adjudicadas pelo material (3 pontos ou mais, com peça além de peões).
+
 Sem ruído, cada abertura daria sempre as mesmas duas partidas, e o livro só tem 40.
 Por isso, depois do livro vêm ``random_plies`` lances aleatórios, iguais nas duas
 partidas do par, o que mantém o pareamento e gera partidas novas.
@@ -54,6 +62,7 @@ from __future__ import annotations
 import json
 import math
 import random
+import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -61,7 +70,7 @@ from typing import Callable, Optional, Union
 
 from luna.genome import Genome
 from luna.match import MatchConfig, play_game
-from luna.openings import BOOK
+from luna.openings import BOOKS, DEFAULT_BOOK, book_hash
 from luna.search import SearchConfig, TimeBudget
 
 #: Profundidade das partidas oficiais (rating, promoção, Lichess), em meios-lances,
@@ -118,7 +127,9 @@ def official_search(
 
 
 #: Versão do protocolo da catraca (docs/CATRACA.md). Mudou uma regra do teste, muda aqui.
-PROTOCOL = "2026-11-28"
+PROTOCOL = "2026-12-02"
+#: Adjudicação por material no protocolo de 2026-12-02 (``MatchConfig.adjudicate_material``).
+ADJUDICATE_MATERIAL = 3
 MIN_PAIRS = 16  # pares antes de o teste poder parar (a variância precisa de amostra)
 # Um pseudo-par em cada resultado possível de um par (0, 1/4, 1/2, 3/4, 1), usado só na
 # variância. Sem ele, quando quase todo par dá 1/2 (cada lado vence com as brancas), a
@@ -154,25 +165,74 @@ class PromotionConfig:
     offset: int = 0  # primeiro índice de par (partidas novas com a mesma semente)
     out_dir: Optional[str] = None  # grava os pares e retoma de lá
     bias_sims: int = 400  # simulações por ponto na correção do Elo pela parada
+    book: str = DEFAULT_BOOK  # livro de aberturas (luna.openings.BOOKS)
+    # Busca dos dois lados, como dicionário de ``SearchConfig`` (por exemplo, a do treino).
+    # None = ``official_search(depth, time_limit)``.
+    search: Optional[dict] = None
+    # Busca só da candidata, para comparar buscas com o mesmo genoma (lance nulo).
+    # None = a mesma de ``search``.
+    candidate_search: Optional[dict] = None
+    adjudicate_material: Optional[int] = ADJUDICATE_MATERIAL  # None = empate no limite
 
     def __post_init__(self) -> None:
         if self.max_games < 2 * MIN_PAIRS or self.max_games % 2:
             raise ValueError(f"max_games deve ser par e >= {2 * MIN_PAIRS}")
         if not (0 < self.alpha < 1 and 0 < self.beta < 1) or self.elo1 <= self.elo0:
             raise ValueError("use 0 < alpha, beta < 1 e elo1 > elo0")
+        if self.book not in BOOKS:
+            raise ValueError(f"livro desconhecido: {self.book!r} (use um de {sorted(BOOKS)})")
 
     @property
     def bounds(self) -> tuple[float, float]:
         """Limites (inferior, superior) da razão de verossimilhança logarítmica."""
         return math.log(self.beta / (1 - self.alpha)), math.log((1 - self.beta) / self.alpha)
 
+    def official_side_search(self) -> SearchConfig:
+        """Busca da oficial (e da candidata, sem ``candidate_search``)."""
+        if self.search is not None:
+            return SearchConfig.from_dict(self.search)
+        return official_search(self.depth, self.time_limit)
+
     def match_config(self) -> MatchConfig:
+        """Partida com a mesma busca dos dois lados (a da oficial)."""
         return MatchConfig(
-            search=official_search(self.depth, self.time_limit),
+            search=self.official_side_search(),
             max_plies=self.max_plies,
             random_opening_plies=self.random_plies,
             backend=self.backend,
+            adjudicate_material=self.adjudicate_material,
         )
+
+    def pair_configs(self) -> tuple[MatchConfig, MatchConfig]:
+        """(partida com a candidata de brancas, partida com a oficial de brancas). Com
+        ``candidate_search``, cada lado joga com a sua busca nas duas cores."""
+        base = self.match_config()
+        off = base.search
+        cand = (
+            SearchConfig.from_dict(self.candidate_search)
+            if self.candidate_search is not None
+            else off
+        )
+        if cand == off:
+            return base, base
+        return replace(base, search=cand, black_search=off), replace(
+            base, search=off, black_search=cand
+        )
+
+    def record(self) -> dict:
+        """Configuração gravada no resultado: os campos, as buscas efetivas, o livro e o
+        código (hashes de árvore), para o desafio poder ser conferido e repetido."""
+        from luna.evolution import code_trees
+
+        white_cand, _ = self.pair_configs()
+        return {
+            **asdict(self),
+            "protocol": PROTOCOL,
+            "busca_candidata": asdict(white_cand.search),
+            "busca_oficial": asdict(white_cand.black_search or white_cand.search),
+            "livro_hash": book_hash(self.book),
+            "code_trees": code_trees(),
+        }
 
 
 def llr(pair_scores: list[float], elo0: float, elo1: float) -> float:
@@ -234,13 +294,19 @@ class PromotionResult:
 
 
 def _pair_task(args: tuple) -> tuple[float, float, dict, dict]:
-    candidate, official, match_config, opening, seed = args
+    candidate, official, configs, opening, seed = args
+    cand_white, off_white = configs if isinstance(configs, tuple) else (configs, configs)
     cand, off = Genome.from_dict(candidate), Genome.from_dict(official)
-    first = play_game(cand, off, match_config, seed, opening)
-    second = play_game(off, cand, match_config, seed, opening)
+    t0 = time.monotonic()
+    first = play_game(cand, off, cand_white, seed, opening)
+    t1 = time.monotonic()
+    second = play_game(off, cand, off_white, seed, opening)
+    t2 = time.monotonic()
     s1 = {"white": 1.0, "black": 0.0, None: 0.5}[first.winner]
     s2 = {"white": 0.0, "black": 1.0, None: 0.5}[second.winner]
-    return s1, s2, first.to_dict(), second.to_dict()
+    g1 = {**first.to_dict(), "seconds": round(t1 - t0, 1)}
+    g2 = {**second.to_dict(), "seconds": round(t2 - t1, 1)}
+    return s1, s2, g1, g2
 
 
 def challenge_seed(config: PromotionConfig, candidate_id: str, official_id: str) -> str:
@@ -269,12 +335,13 @@ def _play_test(
 ) -> tuple[list[float], list[float], list[dict], str, float]:
     """Um teste sequencial (ou de tamanho fixo); devolve pares, partidas e decisão."""
     lower, upper = config.bounds
-    match_config = config.match_config()
+    configs = config.pair_configs()
+    book = BOOKS[config.book]
     max_pairs = config.max_games // 2
 
     def task(i: int) -> tuple:
         rng = random.Random(f"{seed}-pair-{i}")
-        return (cand_d, off_d, match_config, BOOK[i % len(BOOK)], rng.randrange(2**32))
+        return (cand_d, off_d, configs, book[i % len(book)], rng.randrange(2**32))
 
     done: list[tuple] = []
     if pairs_path is not None and pairs_path.exists():
@@ -309,8 +376,10 @@ def _play_test(
         if pairs_path is not None:
             pairs_path.parent.mkdir(parents=True, exist_ok=True)
             with open(pairs_path, "a", encoding="utf-8") as f:
+                now = round(time.time())
                 for i, (s1, s2, g1, g2) in zip(batch, results):
-                    f.write(json.dumps({"i": i, "s1": s1, "s2": s2, "g1": g1, "g2": g2}) + "\n")
+                    row = {"i": i, "s1": s1, "s2": s2, "g1": g1, "g2": g2, "t": now}
+                    f.write(json.dumps(row) + "\n")
         take(results)
         next_pair = batch.stop
         elo, err = elo_estimate(pair_scores)
@@ -389,7 +458,7 @@ def run_promotion_match(
         elo_error=err,
         llr=value,
         bounds=(lower, upper),
-        config={**asdict(config), "protocol": PROTOCOL, "seed_used": seed},
+        config={**config.record(), "seed_used": seed},
         games_detail=detail,
         elo_corrigido=corrected_elo(pair_scores, config, decision),
         confirmation=confirmation,
@@ -470,3 +539,110 @@ def corrected_elo(
         else:
             hi = mid
     return round((lo + hi) / 2, 1)
+
+
+# ------------------------------------------------------- catraca em duas etapas (2026-12-02)
+
+#: Etapa rápida: mede o ganho numa busca barata. SPRT [0, +15] com confirmação; o teto
+#: alto quase nunca é atingido (~5 h para uma candidata nula no ritmo do treino).
+STAGE1 = {"elo0": 0.0, "elo1": 15.0, "max_games": 20000, "confirm": True}
+#: Etapa oficial: confirma a direção nas condições oficiais, com pares novos. SPRT
+#: [-10, +15] sem confirmação, teto de 2.000 partidas.
+STAGE2 = {"elo0": -10.0, "elo1": 15.0, "max_games": 2000, "confirm": False}
+
+
+def ratchet_configs(
+    stage1_search: dict,
+    seed: Optional[Union[int, str]] = None,
+    out_dir: Optional[str] = None,
+    book: str = DEFAULT_BOOK,
+    **common,
+) -> tuple[PromotionConfig, PromotionConfig]:
+    """As duas etapas da catraca do protocolo de 2026-12-02. ``stage1_search`` é a
+    busca da etapa rápida (por exemplo, ``asdict(TRAINING_SEARCH_V5)`` para pesos da
+    avaliação ou ``asdict(official_search(time_limit=3))`` para genes de busca)."""
+    out = Path(out_dir) if out_dir else None
+    s1 = PromotionConfig(
+        **STAGE1,
+        search=stage1_search,
+        seed=seed,
+        out_dir=str(out / "etapa1-rapida") if out else None,
+        book=book,
+        **common,
+    )
+    s2_seed = None if seed is None else f"{seed}-oficial"
+    s2 = PromotionConfig(
+        **STAGE2,
+        seed=s2_seed,
+        offset=1_000_000,  # índices de par que a etapa rápida nunca usa
+        out_dir=str(out / "etapa2-oficial") if out else None,
+        book=book,
+        **common,
+    )
+    return s1, s2
+
+
+def run_ratchet(
+    candidate: Genome,
+    official: Genome,
+    stage1_search: dict,
+    workers: int = 0,
+    log: Callable[[str], None] = print,
+    seed: Optional[Union[int, str]] = None,
+    out_dir: Optional[str] = None,
+    **common,
+) -> dict:
+    """Catraca em duas etapas. A candidata só é promovida se a etapa rápida der H1
+    (confirmado) e a etapa oficial também der H1. Grava ``resultado-catraca.json`` em
+    ``out_dir``. Retomável: cada etapa continua dos pares já gravados."""
+    s1_cfg, s2_cfg = ratchet_configs(stage1_search, seed, out_dir, **common)
+    log("Etapa rápida: SPRT [0, +15] com confirmação")
+    r1 = run_promotion_match(candidate, official, s1_cfg, workers, log)
+    r2 = None
+    if r1.promoted:
+        log("Etapa rápida passou; etapa oficial: SPRT [-10, +15] com pares novos")
+        r2 = run_promotion_match(candidate, official, s2_cfg, workers, log)
+    summary = {
+        "protocol": PROTOCOL,
+        "candidate_id": r1.candidate_id,
+        "official_id": r1.official_id,
+        "promoted": bool(r1.promoted and r2 is not None and r2.promoted),
+        "etapa1": r1.to_dict(),
+        "etapa2": r2.to_dict() if r2 is not None else None,
+    }
+    if out_dir:
+        out = Path(out_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        tmp = out / "resultado-catraca.json.tmp"
+        tmp.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(out / "resultado-catraca.json")
+    return summary
+
+
+def parse_search(spec: str) -> dict:
+    """Busca dada na linha de comando: ``treino`` (a do treino-v5), ``oficial``,
+    ``tempo:S`` (a oficial com teto de S segundos por lance) ou o caminho de um
+    ``config.json`` de treino (usa ``match.search``) ou de um ``SearchConfig`` em JSON.
+    Depois de vírgulas vêm campos trocados, em JSON: ``oficial,null_move=false``."""
+    from luna.evolution import TRAINING_SEARCH_V5
+
+    base, *overrides = spec.split(",")
+    if base == "treino":
+        search = TRAINING_SEARCH_V5
+    elif base == "oficial":
+        search = official_search()
+    elif base.startswith("tempo:"):
+        # Teto de S segundos e lances estendidos até 2S, na proporção do orçamento oficial.
+        limit = float(base.split(":", 1)[1])
+        budget = replace(OFFICIAL_BUDGET, extended_time=2 * limit)
+        search = official_search(time_limit=limit, budget=budget)
+    else:
+        data = json.loads(Path(base).read_text(encoding="utf-8"))
+        search = SearchConfig.from_dict(data.get("match", {}).get("search", data))
+    d = asdict(search)
+    for item in overrides:
+        key, _, value = item.partition("=")
+        if key not in d:
+            raise ValueError(f"campo de busca desconhecido: {key!r}")
+        d[key] = json.loads(value)
+    return asdict(SearchConfig.from_dict(d))
