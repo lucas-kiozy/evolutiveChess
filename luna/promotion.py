@@ -32,8 +32,8 @@ Protocolo pré-registrado (revisão do AG de 2026-11-28, aprovada pelo Lucas; ve
   viesado para cima (Whitehead 1986, Biometrika 73(3):573-581). O resultado traz
   também ``elo_corrigido``: o Elo verdadeiro cujo teste simulado, com a mesma regra
   de parada e a distribuição dos pares observada, dá em média o Elo observado;
-- **retomável**: com ``out_dir``, cada lote de pares vai para ``pares.jsonl`` assim que
-  termina, e um reinício continua de onde parou com as mesmas sementes;
+- **retomável**: com ``out_dir``, cada par vai para ``pares.jsonl`` assim que termina
+  (mesmo no meio de um lote), e um reinício continua de onde parou com as mesmas sementes;
 - **regras fixas**: os parâmetros do teste não mudam durante um desafio. Uma correção
   do teste vale só para desafios novos, com nova versão de ``PROTOCOL``.
 
@@ -370,15 +370,18 @@ def _play_test(
     while decision == "teto" and next_pair < max_pairs:
         batch = range(next_pair, min(max_pairs, next_pair + config.batch_pairs))
         tasks = [task(config.offset + i) for i in batch]
-        results = (
-            list(executor.map(_pair_task, tasks)) if executor else list(map(_pair_task, tasks))
-        )
+        # Cada par é gravado assim que termina (em ordem), não no fim do lote: um lote no
+        # ritmo oficial pode levar mais que o processo vive, e um par perdido custa caro.
+        results = []
+        stream = executor.map(_pair_task, tasks) if executor else map(_pair_task, tasks)
         if pairs_path is not None:
             pairs_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(pairs_path, "a", encoding="utf-8") as f:
-                now = round(time.time())
-                for i, (s1, s2, g1, g2) in zip(batch, results):
-                    row = {"i": i, "s1": s1, "s2": s2, "g1": g1, "g2": g2, "t": now}
+        for i, res in zip(batch, stream):
+            results.append(res)
+            if pairs_path is not None:
+                s1, s2, g1, g2 = res
+                row = {"i": i, "s1": s1, "s2": s2, "g1": g1, "g2": g2, "t": round(time.time())}
+                with open(pairs_path, "a", encoding="utf-8") as f:
                     f.write(json.dumps(row) + "\n")
         take(results)
         next_pair = batch.stop
