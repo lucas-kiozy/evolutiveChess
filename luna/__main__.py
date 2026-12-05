@@ -167,7 +167,21 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--out", required=True, help="pasta dos pares e do resultado (retomável)")
     _common_test_args(c)
 
+    sp = sub.add_parser(
+        "spsa",
+        help="SPSA nos 19 pesos contínuos (parâmetros pré-registrados em docs/SPSA.md)",
+    )
+    sp.add_argument("--out", required=True, help="pasta do SPSA (retomável)")
+    sp.add_argument("--base", default="luna-v5", help="versão de partida (só no início)")
+    sp.add_argument("--seed", default="spsa1-2026-12-05", help="semente (só no início)")
+    sp.add_argument("--workers", type=int, default=0, help="0 = número de CPUs")
+    sp.add_argument("--horas", type=float, help="encerra o bloco depois de tantas horas")
+    sp.add_argument("--status", action="store_true", help="mostra o estado sem jogar")
+
     args = parser.parse_args(argv)
+    if args.command == "spsa":
+        _spsa(args)
+        return
     if args.command == "export":
         from luna.versions import export_version
 
@@ -329,6 +343,20 @@ def _promote(args: argparse.Namespace) -> None:
         f"Promovida: {candidate.name} fez {result.score:.1%} em {result.games} partidas "
         f"(Elo {result.elo:+.0f} ± {result.elo_error:.0f}) e agora é a Luna oficial."
     )
+
+
+def _spsa(args: argparse.Namespace) -> None:
+    from pathlib import Path
+
+    from luna.spsa import SPSAConfig, run_spsa, status
+
+    if args.status:
+        print(json.dumps(status(args.out), indent=2, ensure_ascii=False))
+        return
+    started = (Path(args.out) / "config.json").exists()
+    cfg = None if started else SPSAConfig(base=args.base, seed=args.seed)
+    state = run_spsa(args.out, cfg, workers=args.workers, hours=args.horas)
+    print(f"SPSA {state['status']}: {state['atualizacoes']} atualizações, {state['pares']} pares")
 
 
 def _ratchet(args: argparse.Namespace) -> None:
