@@ -1,0 +1,372 @@
+{
+  "name": "luna-v6",
+  "created": "2026-12-08T00:12:24+00:00",
+  "notes": "Theta final do SPSA (candidata única; vai para a catraca em duas etapas).",
+  "source": {
+    "spsa": "/mnt/project-files/luna-treinos/spsa1",
+    "protocolo": "spsa-2026-12-05",
+    "atualizacoes": 1000,
+    "promotion": {
+      "protocol": "2026-12-02",
+      "candidate_id": "luna-v6",
+      "official_id": "luna-v5",
+      "promoted": true,
+      "etapa1": {
+        "candidate_id": "luna-v6",
+        "official_id": "luna-v5",
+        "promoted": true,
+        "decision": "H1",
+        "games": 1124,
+        "wins": 538,
+        "draws": 117,
+        "losses": 469,
+        "score": 0.530693950177936,
+        "elo": 21.355193614652194,
+        "elo_error": 8.417883861541059,
+        "llr": 2.9485698453757476,
+        "bounds": [
+          -2.9444389791664403,
+          2.9444389791664403
+        ],
+        "config": {
+          "elo0": 0.0,
+          "elo1": 15.0,
+          "alpha": 0.05,
+          "beta": 0.05,
+          "max_games": 20000,
+          "depth": null,
+          "time_limit": 20.0,
+          "random_plies": 2,
+          "max_plies": 200,
+          "backend": "chess_engine",
+          "seed": null,
+          "batch_pairs": 16,
+          "confirm": true,
+          "sequential": true,
+          "offset": 0,
+          "out_dir": "/mnt/project-files/luna-treinos/spsa1/catraca/etapa1-rapida",
+          "bias_sims": 400,
+          "book": "caro-kann",
+          "search": {
+            "depth": 2,
+            "noise": 5.0,
+            "quiescence_depth": null,
+            "contempt": null,
+            "deep_depth": null,
+            "deep_from_move": 8,
+            "deep_to_move": 12,
+            "schedule": [
+              [
+                1,
+                2
+              ],
+              [
+                11,
+                3
+              ],
+              [
+                30,
+                4
+              ],
+              [
+                46,
+                5
+              ]
+            ],
+            "time_limit": null,
+            "heuristics": true,
+            "extra_depth": 0,
+            "budget": null,
+            "node_limit": 200000,
+            "null_move": true,
+            "lmr": false,
+            "aspiration": false
+          },
+          "candidate_search": null,
+          "adjudicate_material": 3,
+          "protocol": "2026-12-02",
+          "busca_candidata": {
+            "depth": 2,
+            "noise": 5.0,
+            "quiescence_depth": null,
+            "contempt": null,
+            "deep_depth": null,
+            "deep_from_move": 8,
+            "deep_to_move": 12,
+            "schedule": [
+              [
+                1,
+                2
+              ],
+              [
+                11,
+                3
+              ],
+              [
+                30,
+                4
+              ],
+              [
+                46,
+                5
+              ]
+            ],
+            "time_limit": null,
+            "heuristics": true,
+            "extra_depth": 0,
+            "budget": null,
+            "node_limit": 200000,
+            "null_move": true,
+            "lmr": false,
+            "aspiration": false
+          },
+          "busca_oficial": {
+            "depth": 2,
+            "noise": 5.0,
+            "quiescence_depth": null,
+            "contempt": null,
+            "deep_depth": null,
+            "deep_from_move": 8,
+            "deep_to_move": 12,
+            "schedule": [
+              [
+                1,
+                2
+              ],
+              [
+                11,
+                3
+              ],
+              [
+                30,
+                4
+              ],
+              [
+                46,
+                5
+              ]
+            ],
+            "time_limit": null,
+            "heuristics": true,
+            "extra_depth": 0,
+            "budget": null,
+            "node_limit": 200000,
+            "null_move": true,
+            "lmr": false,
+            "aspiration": false
+          },
+          "livro_hash": "38353ce040d6",
+          "code_trees": {
+            "luna": "32612f9e2a4b3920b0f88ac6bffe2557328cb796",
+            "chess_engine": "fc4219387f49bf0aa2aad3dde9f0f65584394016",
+            "modificado": false
+          },
+          "seed_used": "luna-v6-x-luna-v5"
+        },
+        "elo_corrigido": 16.6,
+        "confirmation": {
+          "decision": "H1",
+          "games": 1556,
+          "score": 0.5250642673521851,
+          "elo": 17.431047255035956,
+          "elo_error": 7.113156631097663,
+          "elo_corrigido": 13.9,
+          "llr": 2.9542124641203276
+        }
+      },
+      "etapa2": {
+        "candidate_id": "luna-v6",
+        "official_id": "luna-v5",
+        "promoted": true,
+        "decision": "H1",
+        "games": 196,
+        "wins": 96,
+        "draws": 33,
+        "losses": 67,
+        "score": 0.5739795918367347,
+        "elo": 51.786418785511714,
+        "elo_error": 20.680358043751408,
+        "llr": 2.9869929314663595,
+        "bounds": [
+          -2.9444389791664403,
+          2.9444389791664403
+        ],
+        "config": {
+          "elo0": -10.0,
+          "elo1": 15.0,
+          "alpha": 0.05,
+          "beta": 0.05,
+          "max_games": 2000,
+          "depth": null,
+          "time_limit": 20.0,
+          "random_plies": 2,
+          "max_plies": 200,
+          "backend": "chess_engine",
+          "seed": null,
+          "batch_pairs": 16,
+          "confirm": false,
+          "sequential": true,
+          "offset": 1000000,
+          "out_dir": "/mnt/project-files/luna-treinos/spsa1/catraca/etapa2-oficial",
+          "bias_sims": 400,
+          "book": "caro-kann",
+          "search": null,
+          "candidate_search": null,
+          "adjudicate_material": 3,
+          "protocol": "2026-12-02",
+          "busca_candidata": {
+            "depth": 2,
+            "noise": 0.0,
+            "quiescence_depth": null,
+            "contempt": null,
+            "deep_depth": null,
+            "deep_from_move": 8,
+            "deep_to_move": 12,
+            "schedule": [
+              [
+                1,
+                2
+              ],
+              [
+                10,
+                4
+              ],
+              [
+                17,
+                5
+              ]
+            ],
+            "time_limit": 20.0,
+            "heuristics": true,
+            "extra_depth": 4,
+            "budget": {
+              "move_time": 20.0,
+              "extended_time": 40.0,
+              "max_extensions": 5,
+              "stable_depths": 3,
+              "stable_fraction": 0.4,
+              "drop_cp": 50.0,
+              "unstable_from_depth": 4,
+              "safety": 0.2
+            },
+            "node_limit": null,
+            "null_move": true,
+            "lmr": false,
+            "aspiration": false
+          },
+          "busca_oficial": {
+            "depth": 2,
+            "noise": 0.0,
+            "quiescence_depth": null,
+            "contempt": null,
+            "deep_depth": null,
+            "deep_from_move": 8,
+            "deep_to_move": 12,
+            "schedule": [
+              [
+                1,
+                2
+              ],
+              [
+                10,
+                4
+              ],
+              [
+                17,
+                5
+              ]
+            ],
+            "time_limit": 20.0,
+            "heuristics": true,
+            "extra_depth": 4,
+            "budget": {
+              "move_time": 20.0,
+              "extended_time": 40.0,
+              "max_extensions": 5,
+              "stable_depths": 3,
+              "stable_fraction": 0.4,
+              "drop_cp": 50.0,
+              "unstable_from_depth": 4,
+              "safety": 0.2
+            },
+            "node_limit": null,
+            "null_move": true,
+            "lmr": false,
+            "aspiration": false
+          },
+          "livro_hash": "38353ce040d6",
+          "code_trees": {
+            "luna": "32612f9e2a4b3920b0f88ac6bffe2557328cb796",
+            "chess_engine": "fc4219387f49bf0aa2aad3dde9f0f65584394016",
+            "modificado": false
+          },
+          "seed_used": "luna-v6-x-luna-v5"
+        },
+        "elo_corrigido": 41.6,
+        "confirmation": null
+      }
+    }
+  },
+  "search": {
+    "depth": 2,
+    "noise": 5.0,
+    "quiescence_depth": null,
+    "contempt": null,
+    "deep_depth": null,
+    "deep_from_move": 8,
+    "deep_to_move": 12,
+    "schedule": [
+      [
+        1,
+        2
+      ],
+      [
+        11,
+        3
+      ],
+      [
+        30,
+        4
+      ],
+      [
+        46,
+        5
+      ]
+    ],
+    "time_limit": null,
+    "heuristics": true,
+    "extra_depth": 0,
+    "budget": null,
+    "node_limit": 200000,
+    "null_move": true,
+    "lmr": false,
+    "aspiration": false
+  },
+  "genome": {
+    "id": "spsa1-final",
+    "parents": [],
+    "genes": {
+      "pawn": 90.28106174166966,
+      "knight": 259.496163662312,
+      "bishop": 294.1249298293917,
+      "rook": 474.3824232066032,
+      "queen": 948.5727554855139,
+      "pst_weight": 0.7866487080807476,
+      "mobility": 2.9638357383475014,
+      "bishop_pair": 17.410622106176152,
+      "doubled_pawn": 13.261031569443698,
+      "isolated_pawn": 10.190383863659578,
+      "passed_pawn": 38.58226756179228,
+      "rook_open_file": 23.795604873433913,
+      "king_shield": 6.740650782402876,
+      "check_bonus": 10.547330505961071,
+      "passed_pawn_rank": 12.392490800776978,
+      "king_edge": 5.4048934243173985,
+      "king_proximity": 13.185738627623994,
+      "king_open_file": 7.128773662387882,
+      "quiescence_depth": 8.0,
+      "contempt": 46.29035878033474,
+      "check_extension": 2.0
+    }
+  }
+}
