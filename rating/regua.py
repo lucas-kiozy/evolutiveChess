@@ -167,9 +167,10 @@ def observations(rows: Iterable[dict]) -> list[tuple[str, Optional[str], float, 
 
 
 def load(path: Path) -> list[dict]:
-    if not path.exists():
-        return []
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+    """Linhas do log; uma última linha cortada (processo morto ao gravar) é descartada."""
+    from luna.storage import read_jsonl
+
+    return read_jsonl(path)
 
 
 def pair_scores(rows: Iterable[dict]) -> dict[str, list[float]]:

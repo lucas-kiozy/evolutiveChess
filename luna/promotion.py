@@ -72,6 +72,7 @@ from luna.genome import Genome
 from luna.match import MatchConfig, play_game
 from luna.openings import BOOKS, DEFAULT_BOOK, book_hash
 from luna.search import SearchConfig, TimeBudget
+from luna.storage import read_jsonl
 
 #: Profundidade das partidas oficiais (rating, promoção, Lichess), em meios-lances,
 #: por lance da partida: 2 do lance 1 ao 9, 4 do 10 ao 16 e 5 do 17 em diante
@@ -345,7 +346,7 @@ def _play_test(
 
     done: list[tuple] = []
     if pairs_path is not None and pairs_path.exists():
-        rows = [json.loads(x) for x in pairs_path.read_text(encoding="utf-8").splitlines() if x]
+        rows = read_jsonl(pairs_path)
         done = [(r["s1"], r["s2"], r["g1"], r["g2"]) for r in sorted(rows, key=lambda r: r["i"])]
         log(f"Retomando: {len(done)} pares já jogados em {pairs_path}")
 

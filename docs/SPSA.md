@@ -56,3 +56,10 @@ python -m luna catraca --candidate /caminho/spsa1/candidata.json --name luna-v6 
 ```
 
 Cada par vai para `pares.jsonl` assim que termina, e θ é refeito a partir desse log na retomada. Uma linha incompleta no fim é descartada, e o mesmo par gravado duas vezes com resultados diferentes é erro. Não faça commit em `luna/` ou `chess_engine/` durante a rodada: a retomada recusa código diferente do gravado.
+
+## Resultado (spsa1, 2026-12-05 a 2026-12-09)
+
+- **Controle aos 500 atualizações:** +17,4 ± 8,6 Elo contra a luna-v5, acima do corte de +7,5; o SPSA seguiu até o fim.
+- **Catraca:** etapa rápida H1 (+21,4 ± 8,4, corrigido +16,6), confirmação H1 (+17,4 ± 7,1, corrigido +13,9), etapa oficial H1 em 196 partidas. Juntando os 1.340 pares da etapa rápida e da confirmação, o ganho fica em cerca de +16 a +19 Elo no ritmo do treino. A etapa oficial confirma a direção, mas parou em 98 pares: o intervalo de 95% vai de cerca de +2 a +90 Elo. A candidata virou a `luna-v6`.
+- **Regra 10, análise secundária pré-registrada** (calculada na revisão de 2026-12-10, `revisoes/especialistas-codigo-2026-12-10/4-bioinformatica.md`): o cosseno entre o deslocamento final de θ e o do mutante de +29 da DFE (mut06) foi **+0,10** (P ao acaso = 0,34) e com o de +17 (mut23) foi **−0,16** (P = 0,74). Os dois "mutantes bons" não apontavam na direção que o SPSA achou, como o encolhimento de 2026-12-05 previa: eram ruído selecionado pelo máximo.
+- **Leitura dos genes:** o gradiente do log não se distingue de zero (p ≈ 0,66 a 0,68) e nenhum gene se moveu mais de 1,6 σ. Só o vetor inteiro tem ganho comprovado; quase todo ele já existia na atualização 500, e a segunda metade andou para o lado (cosseno −0,12 entre os deslocamentos das metades). A revisão de 2026-12-10 estima que um segundo SPSA nos mesmos pesos renderia de +5 a +13 Elo em ~58 h, e a decisão foi acelerar a busca antes.

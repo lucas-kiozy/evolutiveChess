@@ -37,7 +37,11 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="luna", description="Luna: IA de xadrez evolutiva")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    t = sub.add_parser("train", help="treina (ou retoma) uma população")
+    t = sub.add_parser(
+        "train",
+        help="treina (ou retoma) uma população pelo algoritmo genético "
+        "(arquivado em 2026-12-10; os pesos agora usam o SPSA)",
+    )
     t.add_argument("--run-dir", default="luna/runs/default")
     t.add_argument("--generations", type=int, default=10)
     t.add_argument("--population", type=int, default=16)
@@ -172,7 +176,9 @@ def main(argv: list[str] | None = None) -> None:
         help="SPSA nos 19 pesos contínuos (parâmetros pré-registrados em docs/SPSA.md)",
     )
     sp.add_argument("--out", required=True, help="pasta do SPSA (retomável)")
-    sp.add_argument("--base", default="luna-v5", help="versão de partida (só no início)")
+    sp.add_argument(
+        "--base", default=None, help="versão de partida (só no início; padrão: a oficial)"
+    )
     sp.add_argument("--seed", default="spsa1-2026-12-05", help="semente (só no início)")
     sp.add_argument("--workers", type=int, default=0, help="0 = número de CPUs")
     sp.add_argument("--horas", type=float, help="encerra o bloco depois de tantas horas")
@@ -206,6 +212,10 @@ def main(argv: list[str] | None = None) -> None:
             )
         return
     if args.command == "train":
+        print(
+            "Aviso: o algoritmo genético está arquivado desde 2026-12-10 (docs/STATUS.md); "
+            "os pesos agora são ajustados por SPSA (python -m luna spsa)."
+        )
         config = EvolutionConfig(
             population=args.population,
             elite=args.elite,
@@ -348,13 +358,14 @@ def _promote(args: argparse.Namespace) -> None:
 def _spsa(args: argparse.Namespace) -> None:
     from pathlib import Path
 
+    from luna import versions as v
     from luna.spsa import SPSAConfig, run_spsa, status
 
     if args.status:
         print(json.dumps(status(args.out), indent=2, ensure_ascii=False))
         return
     started = (Path(args.out) / "config.json").exists()
-    cfg = None if started else SPSAConfig(base=args.base, seed=args.seed)
+    cfg = None if started else SPSAConfig(base=args.base or v.official_name(), seed=args.seed)
     state = run_spsa(args.out, cfg, workers=args.workers, hours=args.horas)
     print(f"SPSA {state['status']}: {state['atualizacoes']} atualizações, {state['pares']} pares")
 

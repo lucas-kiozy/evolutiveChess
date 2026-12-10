@@ -26,6 +26,7 @@ Computation 5(1):1-29, 1997.
 from __future__ import annotations
 
 import datetime
+import hashlib
 import math
 import random
 import subprocess
@@ -381,11 +382,25 @@ def code_version() -> Optional[str]:
 #: Pastas cujo conteúdo define como a Luna joga e evolui.
 CODE_DIRS = ("luna", "chess_engine")
 
+#: Partes dessas pastas que não mudam o jogo: as versões salvas (promover uma Luna grava
+#: um JSON aqui) e os testes. Ficam fora do hash do código desde 2026-12-10.
+CODE_EXCLUDED = ("luna/versions/", "luna/tests/", "chess_engine/tests/")
+
+#: Formato atual de ``code_trees``. Registros sem ``formato`` usam o hash da árvore inteira.
+CODE_TREES_FORMAT = 2
+
+
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=root, capture_output=True, text=True, timeout=10
+    ).stdout
+
 
 def _dirty(root: Path) -> bool:
+    excl = [f":(exclude){p}" for p in CODE_EXCLUDED]
     return bool(
         subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=no", "--", *CODE_DIRS],
+            ["git", "status", "--porcelain", "--untracked-files=no", "--", *CODE_DIRS, *excl],
             cwd=root,
             capture_output=True,
             text=True,
@@ -394,29 +409,70 @@ def _dirty(root: Path) -> bool:
     )
 
 
+def _legacy_trees(root: Path) -> Optional[dict]:
+    """Hashes de árvore inteira (``git rev-parse HEAD:luna``), o formato de antes de
+    2026-12-10, só para conferir registros antigos."""
+    out: dict = {}
+    for d in CODE_DIRS:
+        h = _git(root, "rev-parse", f"HEAD:{d}").strip()
+        if not h:
+            return None
+        out[d] = h
+    return out
+
+
 def code_trees() -> Optional[dict]:
-    """Hashes de árvore do git de ``luna/`` e ``chess_engine/`` (``git rev-parse
-    HEAD:luna``), mais ``modificado`` se houver mudanças não commitadas nelas. Ao
-    contrário do SHA do commit, não mudam com commits só de documentação. None fora de
-    um repositório git."""
+    """Hash do código que define o jogo em ``luna/`` e ``chess_engine/``: o SHA-256 da lista
+    ``git ls-tree -r`` de cada pasta, sem as versões salvas e os testes (``CODE_EXCLUDED``),
+    mais ``modificado`` se houver mudanças não commitadas nessas partes. Não muda com
+    commits só de documentação nem com a promoção de uma versão. None fora de um
+    repositório git."""
     root = Path(__file__).resolve().parent.parent
     try:
-        out: dict = {}
+        out: dict = {"formato": CODE_TREES_FORMAT}
         for d in CODE_DIRS:
-            h = subprocess.run(
-                ["git", "rev-parse", f"HEAD:{d}"],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=10,
-            ).stdout.strip()
-            if not h:
+            lines = [
+                ln
+                for ln in _git(root, "ls-tree", "-r", "HEAD", "--", d).splitlines()
+                if not any(ln.split("\t", 1)[-1].startswith(p) for p in CODE_EXCLUDED)
+            ]
+            if not lines:
                 return None
-            out[d] = h
+            out[d] = hashlib.sha256("\n".join(lines).encode()).hexdigest()
         out["modificado"] = _dirty(root)
         return out
     except (OSError, subprocess.SubprocessError):
         return None
+
+
+def check_code_trees(saved: Optional[dict], what: str) -> Optional[dict]:
+    """Confere o código atual contra o registrado no início de uma rodada congelada
+    (treino, SPSA). Recusa a retomada se o código mudou, se o registro não tem hash ou se
+    não dá para calcular o hash agora. Registros antigos (sem ``formato``) são conferidos
+    pelo hash da árvore inteira. Devolve os hashes atuais."""
+    now = code_trees()
+    if not saved:
+        raise RuntimeError(
+            f"{what}: o registro não tem o hash do código, então não dá para conferir se "
+            "o código é o mesmo do início; comece outra rodada"
+        )
+    if now is None:
+        raise RuntimeError(
+            f"{what}: não foi possível calcular o hash do código (fora de um repositório git?)"
+        )
+    if saved.get("formato") == CODE_TREES_FORMAT:
+        cur = now
+    else:
+        cur = _legacy_trees(Path(__file__).resolve().parent.parent) or {}
+    old = {d: saved.get(d) for d in CODE_DIRS}
+    new = {d: cur.get(d) for d in CODE_DIRS}
+    if old != new:
+        raise RuntimeError(
+            f"{what}: o código de luna/ ou chess_engine/ mudou desde o início ({old} -> {new}). "
+            "Volte ao código original (git checkout <commit> -- luna chess_engine) ou comece "
+            "outra rodada."
+        )
+    return now
 
 
 def summarize(
@@ -475,24 +531,13 @@ def evolve(
         log(f"Retomando {run_dir} na geração {start}")
         if not config.frozen:
             log("Aviso: treino antigo, sem configuração congelada; a busca segue as migrações")
-        elif saved.get("code_trees") and trees:
-            old = {d: saved["code_trees"].get(d) for d in CODE_DIRS}
-            new = {d: trees[d] for d in CODE_DIRS}
-            if old != new:
-                raise RuntimeError(
-                    "Treino congelado: o código de luna/ ou chess_engine/ mudou desde o início "
-                    f"({old} -> {new}). Volte ao código original "
-                    "(git checkout <commit> -- luna chess_engine) ou comece outro treino."
-                )
+        else:
+            trees = check_code_trees(saved.get("code_trees"), "Treino congelado")
             if trees["modificado"] or saved["code_trees"].get("modificado"):
                 log(
                     "Aviso: há mudanças não commitadas em luna/ ou chess_engine/; não dá para "
                     "conferir se o código é o mesmo do início do treino"
                 )
-        elif saved.get("code") and code and saved["code"] != code:
-            # Treinos de antes de 2026-12-02 só gravaram o SHA do commit, que muda até com
-            # commits de documentação; por isso aqui fica só o aviso.
-            log(f"Aviso: código mudou desde o início do treino ({saved['code']} -> {code})")
     else:
         config = config or EvolutionConfig()
         if config.frozen and not config.run_tag:
