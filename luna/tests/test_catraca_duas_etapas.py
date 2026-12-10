@@ -83,7 +83,7 @@ def test_result_records_protocol_book_and_searches(monkeypatch, tmp_path):
     b = Genome(dict(Genome.reference().genes), id="ofic")
     cfg = PromotionConfig(max_games=64, sequential=False, out_dir=str(tmp_path))
     r = run_promotion_match(a, b, cfg, workers=1, log=lambda _: None)
-    assert r.config["protocol"] == PROTOCOL == "2026-12-02"
+    assert r.config["protocol"] == PROTOCOL == "2026-12-10"
     assert r.config["book"] == "caro-kann" and len(r.config["livro_hash"]) == 12
     assert r.config["busca_oficial"]["null_move"] is True
     rows = [json.loads(x) for x in (tmp_path / "pares.jsonl").read_text().splitlines()]
@@ -152,3 +152,27 @@ def test_pairs_are_saved_one_by_one_and_resume_mid_batch(monkeypatch, tmp_path):
     rows = [json.loads(x) for x in (tmp_path / "pares.jsonl").read_text().splitlines()]
     assert [r["i"] for r in rows] == list(range(20))
     assert len(seen) == 18 and r.games == 40
+
+
+def test_resume_drops_a_truncated_last_pair(monkeypatch, tmp_path):
+    """Um processo morto no meio da escrita deixa a última linha cortada: a retomada a
+    descarta e joga aquele par de novo (revisão de 2026-12-10)."""
+    calls = []
+
+    def ok(args):
+        calls.append(args)
+        return 1.0, 0.5, {}, {}
+
+    monkeypatch.setattr(promotion, "_pair_task", ok)
+    a = Genome(dict(Genome.reference().genes), id="cand")
+    b = Genome(dict(Genome.reference().genes), id="ofic")
+    path = tmp_path / "pares.jsonl"
+    path.write_text(
+        '{"i": 0, "s1": 1.0, "s2": 0.5, "g1": {}, "g2": {}}\n{"i": 1, "s1": 1.0, "s2"',
+        encoding="utf-8",
+    )
+    cfg = PromotionConfig(max_games=40, sequential=False, out_dir=str(tmp_path))
+    r = run_promotion_match(a, b, cfg, workers=1, log=lambda _: None)
+    rows = [json.loads(x) for x in path.read_text().splitlines()]
+    assert [x["i"] for x in rows] == list(range(20))
+    assert len(calls) == 19 and r.games == 40

@@ -51,7 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from luna import promotion  # noqa: E402
 from luna.genome import Genome, mutate  # noqa: E402
-from luna.versions import load_version  # noqa: E402
+from luna.versions import load_version, official_name  # noqa: E402
 
 #: Critérios pré-registrados (ver o docstring).
 SIGMA_AG = 15.0
@@ -179,7 +179,7 @@ def pair_matrix(out: Path, names: list[str]) -> list[list[float]]:
 
 
 def run(args: argparse.Namespace, log=print) -> dict:
-    base_v = load_version(args.base)
+    base_v = load_version(args.base or official_name())
     base = Genome(dict(base_v.genome.genes), id=base_v.name)
     mutants = make_mutants(
         base, base_v.name, args.mutantes, args.seed, args.taxa, args.escala, args.taxa_inteiros
@@ -223,7 +223,9 @@ def run(args: argparse.Namespace, log=print) -> dict:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--base", default="luna-v5", help="versão da Luna (nome ou caminho)")
+    ap.add_argument(
+        "--base", default=None, help="versão da Luna (nome ou caminho; padrão: a oficial)"
+    )
     ap.add_argument("--mutantes", type=int, default=24)
     ap.add_argument("--pares", type=int, default=150)
     ap.add_argument("--busca", default="treino", help="treino, oficial, tempo:S ou config.json")

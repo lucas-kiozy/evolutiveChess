@@ -72,6 +72,7 @@ from luna.genome import Genome
 from luna.match import MatchConfig, play_game
 from luna.openings import BOOKS, DEFAULT_BOOK, book_hash
 from luna.search import SearchConfig, TimeBudget
+from luna.storage import read_jsonl
 
 #: Profundidade das partidas oficiais (rating, promoção, Lichess), em meios-lances,
 #: por lance da partida: 2 do lance 1 ao 9, 4 do 10 ao 16 e 5 do 17 em diante
@@ -127,7 +128,10 @@ def official_search(
 
 
 #: Versão do protocolo da catraca (docs/CATRACA.md). Mudou uma regra do teste, muda aqui.
-PROTOCOL = "2026-12-02"
+PROTOCOL = "2026-12-10"
+
+#: Margem dos lances aleatórios depois do livro (decisão G da revisão de 2026-12-10).
+RANDOM_MARGIN_CP = 50.0
 #: Adjudicação por material no protocolo de 2026-12-02 (``MatchConfig.adjudicate_material``).
 ADJUDICATE_MATERIAL = 3
 MIN_PAIRS = 16  # pares antes de o teste poder parar (a variância precisa de amostra)
@@ -154,6 +158,9 @@ class PromotionConfig:
     depth: Optional[int] = None  # None = OFFICIAL_SCHEDULE; um número fixa a profundidade
     time_limit: Optional[float] = OFFICIAL_MOVE_TIME  # teto normal por lance; None = sem limite
     random_plies: int = 2  # lances aleatórios depois do livro, iguais no par
+    # Só lances a até essa margem (cp) do melhor numa busca rasa (luna.match.random_candidates);
+    # None = sorteio uniforme, o protocolo de antes de 2026-12-10.
+    random_margin_cp: Optional[float] = RANDOM_MARGIN_CP
     max_plies: int = 200
     backend: str = "chess_engine"
     # None = semente do desafio, tirada dos nomes da candidata e da oficial (pares novos
@@ -199,6 +206,7 @@ class PromotionConfig:
             search=self.official_side_search(),
             max_plies=self.max_plies,
             random_opening_plies=self.random_plies,
+            random_margin_cp=self.random_margin_cp,
             backend=self.backend,
             adjudicate_material=self.adjudicate_material,
         )
@@ -345,7 +353,7 @@ def _play_test(
 
     done: list[tuple] = []
     if pairs_path is not None and pairs_path.exists():
-        rows = [json.loads(x) for x in pairs_path.read_text(encoding="utf-8").splitlines() if x]
+        rows = read_jsonl(pairs_path)
         done = [(r["s1"], r["s2"], r["g1"], r["g2"]) for r in sorted(rows, key=lambda r: r["i"])]
         log(f"Retomando: {len(done)} pares já jogados em {pairs_path}")
 

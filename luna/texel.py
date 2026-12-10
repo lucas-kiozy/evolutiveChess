@@ -28,7 +28,7 @@ O genoma ajustado é só uma candidata: só vira oficial pela catraca (docs/CATR
 
 Uso::
 
-    python -m luna.texel --partidas DIR_DO_TREINO [DIR ...] --base luna-v5 \\
+    python -m luna.texel --partidas DIR_DO_TREINO [DIR ...] --base luna-v6 \\
         --saida luna/versions/candidata-texel.json --posicoes 40000
 """
 
@@ -340,7 +340,7 @@ def _games_of_record(rec: dict) -> list[dict]:
 
 
 def main(argv: Optional[list[str]] = None) -> None:
-    from luna.versions import LunaVersion, load_version
+    from luna.versions import LunaVersion, load_version, official_name
 
     ap = argparse.ArgumentParser(prog="python -m luna.texel", description=__doc__.splitlines()[0])
     ap.add_argument(
@@ -349,7 +349,9 @@ def main(argv: Optional[list[str]] = None) -> None:
         required=True,
         help="pastas de treino, confronto ou catraca, ou arquivos .json/.jsonl",
     )
-    ap.add_argument("--base", default="luna-v5", help="versão de partida (nome ou caminho)")
+    ap.add_argument(
+        "--base", default=None, help="versão de partida (nome ou caminho; padrão: a oficial)"
+    )
     ap.add_argument("--saida", required=True, help="arquivo da versão candidata")
     ap.add_argument("--nome", default=None, help="padrão: <base>-texel")
     ap.add_argument("--posicoes", type=int, default=40000, help="máximo de posições")
@@ -361,7 +363,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     args = ap.parse_args(argv)
 
     rng = random.Random(args.semente)
-    base_v = load_version(args.base)
+    base_v = load_version(args.base or official_name())
     games = load_games(args.partidas)
     rng.shuffle(games)
     engine = None

@@ -73,3 +73,13 @@ def test_measure_uses_each_line_once_and_refuses_mixing_books(tmp_path, monkeypa
     (tmp_path / "luna-y.jsonl").write_text(json.dumps({"key": "4-0-0", "livro": "misto"}) + "\n")
     with pytest.raises(ValueError):
         regua.measure(tmp_path, "y", "f:f", pairs=1, workers=1, target=None, levels=(4,))
+
+
+def test_load_drops_a_truncated_last_line(tmp_path):
+    """A medição retoma mesmo se o processo morreu no meio da escrita de uma partida."""
+    from rating.regua import load
+
+    p = tmp_path / "luna-x.jsonl"
+    p.write_text('{"a": 1}\n{"a": 2}\n{"a": ', encoding="utf-8")
+    assert load(p) == [{"a": 1}, {"a": 2}]
+    assert p.read_text(encoding="utf-8") == '{"a": 1}\n{"a": 2}\n'

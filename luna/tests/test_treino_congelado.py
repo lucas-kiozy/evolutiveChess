@@ -178,15 +178,63 @@ def test_resume_refuses_a_frozen_run_when_the_code_tree_changed(tmp_path, monkey
 
     import luna.evolution as evolution
 
-    trees = {"luna": "a" * 40, "chess_engine": "b" * 40, "modificado": False}
+    trees = {"formato": 2, "luna": "a" * 64, "chess_engine": "b" * 64, "modificado": False}
     monkeypatch.setattr(evolution, "code_trees", lambda: dict(trees))
     run = tmp_path / "treino-y"
     evolve(str(run), 1, _tiny(), workers=1, log=lambda _: None)
-    assert RunStorage(run).load_config()["code_trees"]["luna"] == "a" * 40
+    assert RunStorage(run).load_config()["code_trees"]["luna"] == "a" * 64
     # Um commit só de documentação muda o SHA, mas não as árvores: retoma normalmente.
     monkeypatch.setattr(evolution, "code_version", lambda: "outro-sha")
     evolve(str(run), 1, workers=1, log=lambda _: None)
     # Código do jogo diferente: erro.
-    trees["chess_engine"] = "c" * 40
+    trees["chess_engine"] = "c" * 64
     with pytest.raises(RuntimeError):
         evolve(str(run), 1, workers=1, log=lambda _: None)
+
+
+# ------------------------------------- hash do código sem versões e testes (2026-12-10)
+
+
+def test_code_trees_ignore_saved_versions_and_tests():
+    """Promover uma versão (um JSON em luna/versions) ou mudar um teste não muda o hash
+    do código, só os arquivos que definem o jogo."""
+    from luna.evolution import CODE_EXCLUDED, code_trees
+
+    t = code_trees()
+    if t is None:  # fora de um repositório git
+        return
+    assert t["formato"] == 2 and len(t["luna"]) == 64
+    assert "luna/versions/" in CODE_EXCLUDED and "luna/tests/" in CODE_EXCLUDED
+
+
+def test_resume_refuses_a_frozen_run_without_code_hash(tmp_path, monkeypatch):
+    import pytest
+
+    import luna.evolution as evolution
+    from luna.evolution import check_code_trees
+
+    with pytest.raises(RuntimeError, match="não tem o hash"):
+        check_code_trees(None, "teste")
+    monkeypatch.setattr(evolution, "code_trees", lambda: None)
+    with pytest.raises(RuntimeError, match="não foi possível"):
+        check_code_trees({"formato": 2, "luna": "a", "chess_engine": "b"}, "teste")
+
+
+def test_old_records_are_checked_against_the_whole_tree(monkeypatch):
+    """Registros de antes de 2026-12-10 (sem ``formato``) guardam o hash da árvore inteira."""
+    import pytest
+
+    import luna.evolution as evolution
+    from luna.evolution import check_code_trees
+
+    monkeypatch.setattr(
+        evolution,
+        "code_trees",
+        lambda: {"formato": 2, "luna": "x", "chess_engine": "y", "modificado": False},
+    )
+    monkeypatch.setattr(
+        evolution, "_legacy_trees", lambda root: {"luna": "a" * 40, "chess_engine": "b" * 40}
+    )
+    assert check_code_trees({"luna": "a" * 40, "chess_engine": "b" * 40}, "teste")["luna"] == "x"
+    with pytest.raises(RuntimeError):
+        check_code_trees({"luna": "c" * 40, "chess_engine": "b" * 40}, "teste")

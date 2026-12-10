@@ -35,6 +35,20 @@ def _read_json(path: Path) -> Any:
         return json.load(f)
 
 
+def read_jsonl(path: Path) -> list[dict]:
+    """Linhas de um log JSONL gravado linha a linha. Se o processo morreu no meio de uma
+    escrita, a última linha fica sem o fim de linha: ela é descartada e cortada do arquivo,
+    para a retomada gravar a partir de uma linha inteira."""
+    path = Path(path)
+    if not path.exists():
+        return []
+    raw = path.read_bytes()
+    if raw and not raw.endswith(b"\n"):
+        raw = raw[: raw.rfind(b"\n") + 1]
+        path.write_bytes(raw)
+    return [json.loads(x) for x in raw.decode("utf-8").splitlines() if x.strip()]
+
+
 class RunStorage:
     def __init__(self, run_dir: str | Path):
         self.root = Path(run_dir)

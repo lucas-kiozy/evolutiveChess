@@ -42,6 +42,7 @@ from typing import Callable, Optional
 
 from luna.genome import GENE_NAMES, GENE_SPECS, INTEGER_GENES, Genome
 from luna.openings import BOOKS, book_hash
+from luna.storage import read_jsonl
 
 PROTOCOL = "spsa-2026-12-05"
 
@@ -74,6 +75,8 @@ class SPSAConfig:
     search: dict = field(default_factory=_default_search)
     book: str = "caro-kann"
     random_plies: int = 2
+    # Lances aleatórios só entre os bons (decisão G de 2026-12-10); o spsa1 usou None.
+    random_margin_cp: Optional[float] = 50.0
     max_plies: int = 200
     adjudicate_material: Optional[int] = 3
 
@@ -98,9 +101,16 @@ class SPSAConfig:
             search=self.search,
             book=self.book,
             random_plies=self.random_plies,
+            random_margin_cp=self.random_margin_cp,
             max_plies=self.max_plies,
             adjudicate_material=self.adjudicate_material,
         ).pair_configs()
+
+
+def _saved_spsa(d: dict) -> dict:
+    """Configuração gravada; as de antes de 2026-12-10 sorteavam os lances aleatórios entre
+    todos os legais."""
+    return {"random_margin_cp": None, **d}
 
 
 def to_u(genes: dict) -> list[float]:
@@ -170,17 +180,8 @@ def read_pairs(path: Path) -> dict[tuple[int, int], dict]:
     """Pares gravados, por (k, j). Uma última linha incompleta (processo morto no meio da
     escrita) é descartada e cortada do arquivo; duas linhas do mesmo par com placares
     diferentes são erro de determinismo."""
-    if not path.exists():
-        return {}
-    raw = path.read_bytes()
-    if raw and not raw.endswith(b"\n"):
-        raw = raw[: raw.rfind(b"\n") + 1]
-        path.write_bytes(raw)
     out: dict[tuple[int, int], dict] = {}
-    for line in raw.decode("utf-8").splitlines():
-        if not line.strip():
-            continue
-        r = json.loads(line)
+    for r in read_jsonl(path):
         key = (r["k"], r["j"])
         if key in out and (out[key]["s1"], out[key]["s2"]) != (r["s1"], r["s2"]):
             raise RuntimeError(f"par {key} gravado duas vezes com resultados diferentes")
@@ -196,12 +197,6 @@ def _append(path: Path, row: dict) -> None:
 
 def _canon(d: dict) -> str:
     return json.dumps(d, sort_keys=True)
-
-
-def _trees_match(saved: Optional[dict], now: Optional[dict]) -> bool:
-    if not saved or not now:
-        return True
-    return all(saved.get(d) == now.get(d) for d in ("luna", "chess_engine"))
 
 
 def _version_dict(name: str, genes: dict, search: dict, source: dict, notes: str) -> dict:
@@ -243,7 +238,7 @@ def run_spsa(
     ``pausado`` (fim do bloco de ``hours``), ``parado_no_controle`` ou ``concluido``.
 
     ``pair_task`` e ``control`` existem para os testes; o padrão joga xadrez de verdade."""
-    from luna.evolution import code_trees
+    from luna.evolution import check_code_trees, code_trees
     from luna.promotion import _pair_task
     from luna.versions import load_version
 
@@ -256,7 +251,7 @@ def run_spsa(
 
     if cfg_path.exists():
         saved = json.loads(cfg_path.read_text(encoding="utf-8"))
-        saved_cfg = SPSAConfig(**saved["spsa"])
+        saved_cfg = SPSAConfig(**_saved_spsa(saved["spsa"]))
         if cfg is not None and _canon(asdict(cfg)) != _canon(asdict(saved_cfg)):
             raise RuntimeError(f"{cfg_path} tem outros parâmetros; o SPSA não muda no meio")
         cfg = saved_cfg
@@ -264,11 +259,7 @@ def run_spsa(
             raise RuntimeError("o livro mudou desde o início do SPSA")
         if saved["gene_specs"] != {n: list(GENE_SPECS[n]) for n in GENE_NAMES}:
             raise RuntimeError("as faixas dos genes mudaram desde o início do SPSA")
-        if not _trees_match(saved.get("code_trees"), trees):
-            raise RuntimeError(
-                "o código de luna/ ou chess_engine/ mudou desde o início do SPSA "
-                f"({saved.get('code_trees')} -> {trees}); volte ao commit gravado"
-            )
+        trees = check_code_trees(saved.get("code_trees"), "SPSA")
         base_genes = saved["base_genes"]
         if trees and trees.get("modificado"):
             log("Aviso: há mudanças não commitadas em luna/ ou chess_engine/")
@@ -397,7 +388,7 @@ def status(out_dir: str | Path) -> dict:
     """Estado atual, refeito do log, sem jogar."""
     out = Path(out_dir)
     saved = json.loads((out / "config.json").read_text(encoding="utf-8"))
-    cfg = SPSAConfig(**saved["spsa"])
+    cfg = SPSAConfig(**_saved_spsa(saved["spsa"]))
     theta0 = to_u(saved["base_genes"])
     theta, k = _replay(cfg, theta0, read_pairs(out / "pares.jsonl"))
     return {
