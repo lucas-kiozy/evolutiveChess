@@ -75,6 +75,8 @@ class SPSAConfig:
     search: dict = field(default_factory=_default_search)
     book: str = "caro-kann"
     random_plies: int = 2
+    # Lances aleatórios só entre os bons (decisão G de 2026-12-10); o spsa1 usou None.
+    random_margin_cp: Optional[float] = 50.0
     max_plies: int = 200
     adjudicate_material: Optional[int] = 3
 
@@ -99,9 +101,16 @@ class SPSAConfig:
             search=self.search,
             book=self.book,
             random_plies=self.random_plies,
+            random_margin_cp=self.random_margin_cp,
             max_plies=self.max_plies,
             adjudicate_material=self.adjudicate_material,
         ).pair_configs()
+
+
+def _saved_spsa(d: dict) -> dict:
+    """Configuração gravada; as de antes de 2026-12-10 sorteavam os lances aleatórios entre
+    todos os legais."""
+    return {"random_margin_cp": None, **d}
 
 
 def to_u(genes: dict) -> list[float]:
@@ -242,7 +251,7 @@ def run_spsa(
 
     if cfg_path.exists():
         saved = json.loads(cfg_path.read_text(encoding="utf-8"))
-        saved_cfg = SPSAConfig(**saved["spsa"])
+        saved_cfg = SPSAConfig(**_saved_spsa(saved["spsa"]))
         if cfg is not None and _canon(asdict(cfg)) != _canon(asdict(saved_cfg)):
             raise RuntimeError(f"{cfg_path} tem outros parâmetros; o SPSA não muda no meio")
         cfg = saved_cfg
@@ -379,7 +388,7 @@ def status(out_dir: str | Path) -> dict:
     """Estado atual, refeito do log, sem jogar."""
     out = Path(out_dir)
     saved = json.loads((out / "config.json").read_text(encoding="utf-8"))
-    cfg = SPSAConfig(**saved["spsa"])
+    cfg = SPSAConfig(**_saved_spsa(saved["spsa"]))
     theta0 = to_u(saved["base_genes"])
     theta, k = _replay(cfg, theta0, read_pairs(out / "pares.jsonl"))
     return {

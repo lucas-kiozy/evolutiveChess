@@ -83,7 +83,7 @@ def test_result_records_protocol_book_and_searches(monkeypatch, tmp_path):
     b = Genome(dict(Genome.reference().genes), id="ofic")
     cfg = PromotionConfig(max_games=64, sequential=False, out_dir=str(tmp_path))
     r = run_promotion_match(a, b, cfg, workers=1, log=lambda _: None)
-    assert r.config["protocol"] == PROTOCOL == "2026-12-02"
+    assert r.config["protocol"] == PROTOCOL == "2026-12-10"
     assert r.config["book"] == "caro-kann" and len(r.config["livro_hash"]) == 12
     assert r.config["busca_oficial"]["null_move"] is True
     rows = [json.loads(x) for x in (tmp_path / "pares.jsonl").read_text().splitlines()]

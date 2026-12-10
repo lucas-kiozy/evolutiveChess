@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Optional, Sequence
 
 from luna.adapters import DEFAULT_BACKEND, new_game
+from luna.evaluation import MATE_SCORE
 from luna.genome import Genome
 from luna.resign import RESIGN_MOVES, RESIGN_SCORE, ResignTracker, should_resign
 from luna.search import SearchConfig, Searcher
@@ -21,6 +22,12 @@ class MatchConfig:
     black_search: Optional[SearchConfig] = None
     max_plies: int = 200  # limite de meios-lances; ao atingir, empate por limite
     random_opening_plies: int = 2  # lances aleatórios no começo para variar as partidas
+    # Margem dos lances aleatórios (decisão G da revisão de 2026-12-10): com um valor, cada
+    # lance aleatório é sorteado só entre os que uma busca rasa e fixa (quiescência com o
+    # genoma de referência) deixa a até essa margem, em centipeões, do melhor. None = sorteio
+    # uniforme entre todos os lances legais, como antes (deixava uma peça pendurada em
+    # ~38% das posições).
+    random_margin_cp: Optional[float] = None
     backend: str = DEFAULT_BACKEND
     # Desistência (luna.resign): avaliação <= resign_score por resign_moves lances
     # seguidos, sem empate forçado à vista. resign_moves = 0 desliga.
@@ -50,6 +57,34 @@ class GameRecord:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+#: Profundidade de quiescência da busca rasa que filtra os lances aleatórios.
+RANDOM_QUIESCENCE = 4
+
+
+def random_candidates(state, margin_cp: Optional[float]) -> list:
+    """Lances que o sorteio de abertura pode escolher, em ordem UCI. Sem margem, todos os
+    legais. Com margem, só os que ficam a até ``margin_cp`` do melhor numa avaliação rasa
+    e igual para qualquer partida (genoma de referência, quiescência de
+    ``RANDOM_QUIESCENCE`` meios-lances, sem ruído e sem consumir o gerador aleatório), para
+    as duas partidas de um par sortearem a mesma posição."""
+    moves = sorted(state.legal_moves(), key=state.uci)
+    if margin_cp is None or len(moves) <= 1:
+        return moves
+    probe = Searcher(Genome.reference(), SearchConfig(depth=1, noise=0.0), random.Random(0))
+    inf = float("inf")
+    scores = []
+    for move in moves:
+        state.push(move)
+        if not state.legal_moves():
+            score = MATE_SCORE if state.is_check() else 0.0
+        else:
+            score = -probe._quiescence(state, -inf, inf, 1, RANDOM_QUIESCENCE)
+        state.pop()
+        scores.append(score)
+    best = max(scores)
+    return [m for m, s in zip(moves, scores) if s >= best - margin_cp]
 
 
 def play_game(
@@ -88,7 +123,7 @@ def play_game(
             break
         mover = state.white_to_move
         if state.ply < random_until:
-            move = rng.choice(sorted(state.legal_moves(), key=state.uci))
+            move = rng.choice(random_candidates(state, config.random_margin_cp))
         else:
             move = searchers[mover].choose_move(state)
             if move is None:  # não deveria acontecer: outcome já cobre sem lances

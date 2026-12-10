@@ -128,7 +128,10 @@ def official_search(
 
 
 #: Versão do protocolo da catraca (docs/CATRACA.md). Mudou uma regra do teste, muda aqui.
-PROTOCOL = "2026-12-02"
+PROTOCOL = "2026-12-10"
+
+#: Margem dos lances aleatórios depois do livro (decisão G da revisão de 2026-12-10).
+RANDOM_MARGIN_CP = 50.0
 #: Adjudicação por material no protocolo de 2026-12-02 (``MatchConfig.adjudicate_material``).
 ADJUDICATE_MATERIAL = 3
 MIN_PAIRS = 16  # pares antes de o teste poder parar (a variância precisa de amostra)
@@ -155,6 +158,9 @@ class PromotionConfig:
     depth: Optional[int] = None  # None = OFFICIAL_SCHEDULE; um número fixa a profundidade
     time_limit: Optional[float] = OFFICIAL_MOVE_TIME  # teto normal por lance; None = sem limite
     random_plies: int = 2  # lances aleatórios depois do livro, iguais no par
+    # Só lances a até essa margem (cp) do melhor numa busca rasa (luna.match.random_candidates);
+    # None = sorteio uniforme, o protocolo de antes de 2026-12-10.
+    random_margin_cp: Optional[float] = RANDOM_MARGIN_CP
     max_plies: int = 200
     backend: str = "chess_engine"
     # None = semente do desafio, tirada dos nomes da candidata e da oficial (pares novos
@@ -200,6 +206,7 @@ class PromotionConfig:
             search=self.official_side_search(),
             max_plies=self.max_plies,
             random_opening_plies=self.random_plies,
+            random_margin_cp=self.random_margin_cp,
             backend=self.backend,
             adjudicate_material=self.adjudicate_material,
         )
