@@ -137,5 +137,45 @@ class ChessEngineGame:
                         break
         return total
 
+    def board_squares(self) -> list[int]:
+        """As 64 casas do motor (a1 = 0; peça positiva = branca), para a avaliação rápida."""
+        return self._board.squares
+
+    def mobility_diff(self) -> int:
+        """``mobility(True) - mobility(False)`` numa passada só pelo tabuleiro."""
+        squares = self._board.squares
+        total = 0
+        for sq in range(64):
+            piece = squares[sq]
+            if piece > 1:
+                color, kind = 1, piece
+            elif piece < -1:
+                color, kind = -1, -piece
+            else:
+                continue  # vazio ou peão
+            if kind == _KING:
+                continue
+            n = 0
+            if kind == _KNIGHT:
+                for t in KNIGHT_ATTACKS[sq]:
+                    if squares[t] * color <= 0:
+                        n += 1
+            else:
+                if kind == _BISHOP:
+                    directions = _DIAGONAL
+                elif kind == _ROOK:
+                    directions = _ORTHOGONAL
+                else:
+                    directions = _ORTHOGONAL + _DIAGONAL
+                for d in directions:
+                    for t in RAYS[d][sq]:
+                        p = squares[t]
+                        if p * color <= 0:
+                            n += 1
+                        if p:
+                            break
+            total += n if color == 1 else -n
+        return total
+
     def fen(self) -> str:
         return self._board.fen()

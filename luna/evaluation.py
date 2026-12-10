@@ -106,9 +106,72 @@ PIECE_GENE = {"P": "pawn", "N": "knight", "B": "bishop", "R": "rook", "Q": "quee
 MATE_SCORE = 100_000
 
 
+#: Tabelas por código de peça do motor próprio (1 = peão ... 5 = dama), para o caminho rápido.
+_PST_W_BY_KIND = [None] + [PST_WHITE[k] for k in "PNBRQ"]
+_PST_B_BY_KIND = [None] + [PST_BLACK[k] for k in "PNBRQ"]
+_GENE_BY_KIND = (None, "pawn", "knight", "bishop", "rook", "queen")
+
+
 def evaluate(state: GameState, genome: Genome) -> float:
     """Avaliação estática do ponto de vista do lado que vai jogar."""
-    g = genome.genes
+    squares_of = getattr(state, "board_squares", None)
+    if squares_of is not None:
+        return _evaluate_squares(squares_of(), state, genome.genes)
+    return _evaluate_generic(state, genome.genes)
+
+
+def _evaluate_squares(squares, state, g) -> float:
+    """Caminho rápido para o motor próprio (2026-12-10): lê o tabuleiro direto e faz as
+    mesmas contas, na mesma ordem, de ``_evaluate_generic``. As somas em ponto flutuante
+    seguem a ordem das casas, então o resultado é idêntico bit a bit (o teste
+    ``test_evaluate_fast_path_matches_generic`` confere)."""
+    vals = (0.0, g["pawn"], g["knight"], g["bishop"], g["rook"], g["queen"])
+    material = 0.0
+    pst = 0.0
+    bishops = [0, 0]  # [pretas, brancas]
+    pawn_files: list[list[int]] = [[0] * 8, [0] * 8]
+    pawns: list[list[int]] = [[], []]
+    rooks: list[list[int]] = [[], []]
+    kings = [0, 0]
+    non_pawn_material = 0.0
+    pst_w, pst_b = _PST_W_BY_KIND, _PST_B_BY_KIND
+
+    for square in range(64):
+        p = squares[square]
+        if not p:
+            continue
+        if p > 0:
+            if p == 6:
+                kings[1] = square
+                continue
+            value = vals[p]
+            material += value
+            pst += pst_w[p][square]
+            side = 1
+        else:
+            p = -p
+            if p == 6:
+                kings[0] = square
+                continue
+            value = vals[p]
+            material += -value
+            pst += -pst_b[p][square]
+            side = 0
+        if p == 1:
+            pawn_files[side][square & 7] += 1
+            pawns[side].append(square)
+        else:
+            non_pawn_material += value
+            if p == 3:
+                bishops[side] += 1
+            elif p == 4:
+                rooks[side].append(square)
+    return _evaluate_rest(
+        state, g, material, pst, bishops, pawn_files, pawns, rooks, kings, non_pawn_material
+    )
+
+
+def _evaluate_generic(state: GameState, g: dict) -> float:
     material = 0.0
     pst = 0.0
     bishops = [0, 0]  # [pretas, brancas]
@@ -138,6 +201,14 @@ def evaluate(state: GameState, genome: Genome) -> float:
             elif piece == "R":
                 rooks[side].append(square)
 
+    return _evaluate_rest(
+        state, g, material, pst, bishops, pawn_files, pawns, rooks, kings, non_pawn_material
+    )
+
+
+def _evaluate_rest(
+    state, g, material, pst, bishops, pawn_files, pawns, rooks, kings, non_pawn_material
+) -> float:
     endgame = non_pawn_material <= 2 * g["rook"] + g["bishop"]
     king_table = "K_END" if endgame else "K"
     pst += PST_WHITE[king_table][kings[1]] - PST_BLACK[king_table][kings[0]]
@@ -147,7 +218,19 @@ def evaluate(state: GameState, genome: Genome) -> float:
     # Par de bispos
     score += g["bishop_pair"] * ((bishops[1] >= 2) - (bishops[0] >= 2))
 
-    # Estrutura de peões
+    # Estrutura de peões. Para o peão passado basta, por coluna, a fileira mais avançada
+    # dos peões inimigos que podem barrá-lo (mesma resposta de ``_is_passed``).
+    front = [[-1] * 8, [8] * 8]  # pretas: maior fileira; brancas: menor fileira
+    for sq in pawns[0]:
+        f, r = sq & 7, sq >> 3
+        if r > front[0][f]:
+            front[0][f] = r
+    for sq in pawns[1]:
+        f, r = sq & 7, sq >> 3
+        if r < front[1][f]:
+            front[1][f] = r
+    passed_pawn = g["passed_pawn"]
+    passed_pawn_rank = g["passed_pawn_rank"]
     for side, sign in ((1, 1), (0, -1)):
         files = pawn_files[side]
         enemy_files = pawn_files[1 - side]
@@ -157,12 +240,18 @@ def evaluate(state: GameState, genome: Genome) -> float:
             if c and not ((f > 0 and files[f - 1]) or (f < 7 and files[f + 1])):
                 isolated += c
         passed_bonus = 0.0
+        enemy_front = front[1 - side]
         for sq in pawns[side]:
-            if _is_passed(sq, side, pawns[1 - side]):
-                rank = sq >> 3
+            f, rank = sq & 7, sq >> 3
+            lo, hi = (f - 1 if f else 0), (f + 1 if f < 7 else 7)
+            if side == 1:
+                passed = max(enemy_front[lo : hi + 1]) <= rank
+            else:
+                passed = min(enemy_front[lo : hi + 1]) >= rank
+            if passed:
                 advance = rank if side == 1 else 7 - rank  # 1..6
-                passed_bonus += g["passed_pawn"] * advance / 6.0
-                passed_bonus += g["passed_pawn_rank"] * advance * advance / 6.0
+                passed_bonus += passed_pawn * advance / 6.0
+                passed_bonus += passed_pawn_rank * advance * advance / 6.0
         rook_bonus = 0
         for sq in rooks[side]:
             f = sq & 7
@@ -197,7 +286,10 @@ def evaluate(state: GameState, genome: Genome) -> float:
         score += mop_up if strong else -mop_up
 
     if g["mobility"]:
-        score += g["mobility"] * (state.mobility(True) - state.mobility(False))
+        diff = getattr(state, "mobility_diff", None)
+        score += g["mobility"] * (
+            diff() if diff is not None else state.mobility(True) - state.mobility(False)
+        )
 
     # check_bonus: a posição em que o lado a jogar está em xeque vale menos para ele.
     if g["check_bonus"] and state.is_check():
