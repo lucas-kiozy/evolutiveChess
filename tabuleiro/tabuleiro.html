@@ -128,7 +128,6 @@ button.danger.armed { background: var(--loss); color: var(--panel) }
 input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0 }
 .credit { max-width: 1120px; margin: 20px auto 0; font-size: 13px; color: var(--muted) }
 .credit a { color: var(--accent) }
-.promo { display: flex; gap: 6px }
 .frame { position: relative }
 /* Aviso de fim de partida sobre o tabuleiro (xeque-mate em destaque) */
 .endBanner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; pointer-events: none; text-align: center; background: var(--panel); color: var(--fg); border: 3px solid var(--accent); border-radius: 12px; padding: 14px 22px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); max-width: 86%; display: grid; gap: 2px }
@@ -154,7 +153,9 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
 @keyframes spin { to { transform: rotate(360deg) } }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s } }
 .sugg .line { font: 14px var(--f-mono); color: var(--muted) }
-.promo button { width: 52px; height: 52px; padding: 0; position: relative; background: var(--sq-light) }
+.promoPick { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, .45) }
+.promoPick button { position: absolute; width: 12.5%; height: 12.5%; padding: 0; border: 0; border-radius: 50%; background: var(--sq-light); box-shadow: 0 2px 8px rgba(0, 0, 0, .5); cursor: pointer }
+.promoPick button:hover, .promoPick button:focus-visible { border-radius: 4px; background: #fff; outline: 3px solid var(--accent); outline-offset: -3px }
 
 </style>
 
@@ -167,7 +168,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
   <div class="main">
     <div class="boardcol">
       <div class="player" id="topPlayer"></div>
-      <div class="frame"><div class="board" id="board" role="grid" aria-label="Tabuleiro"></div><svg class="arrow" id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="endBanner" id="endBanner" role="status" hidden></div></div>
+      <div class="frame"><div class="board" id="board" role="grid" aria-label="Tabuleiro"></div><svg class="arrow" id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="endBanner" id="endBanner" role="status" hidden></div><div class="promoPick" id="promoPick" role="dialog" aria-label="Escolha a peça da promoção" hidden></div></div>
       <div class="player" id="botPlayer"></div>
       <div class="controls" id="replayCtl">
         <button id="bStart" aria-label="Início">⏮</button>
@@ -187,9 +188,9 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
 
     <div class="panel">
       <div class="tabs" role="tablist">
-        <button role="tab" id="tSf" aria-selected="true">Contra o Stockfish</button>
+        <button role="tab" id="tStudy" aria-selected="true">Estudo</button>
         <button role="tab" id="tPlay" aria-selected="false">Jogar</button>
-        <button role="tab" id="tStudy" aria-selected="false">Estudo</button>
+        <button role="tab" id="tSf" aria-selected="false">Contra o Stockfish</button>
       </div>
 
       <div class="pane" id="pSf">
@@ -219,20 +220,16 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
           <select id="selDepth"><option value="sched" selected>como nas partidas oficiais: até 20 s por lance (até 5 lances de 40 s)</option><option value="4">profundidade 4 fixa</option><option value="3">profundidade 3 fixa (mais rápida)</option><option value="2">profundidade 2 fixa</option></select>
         </div>
         <div class="row">
-          <input type="checkbox" id="chkFast"><label for="chkFast">Partida de teste: a Luna responde sem esperar</label>
-        </div>
-        <div class="row">
           <button id="bNew" class="primary">Nova partida</button>
           <button id="bUndo">Voltar lance</button>
           <button id="bResign" class="danger">Desistir</button>
         </div>
         <div class="status" id="playStatus"></div>
         <p class="note" id="lunaTime"></p>
-        <div class="promo" id="promo" hidden></div>
         <div class="moves" id="playMoves"></div>
         <div class="score" id="scoreBox"></div>
         <p class="note" id="lunaInfo"></p>
-        <p class="note">Além do cálculo, a Luna espera um tempo mínimo por lance, para a partida ter um ritmo de jogo: lances 1 a 6, 20 s; lances 7 a 39, 1 + X s (X de 0 a 15); do lance 40 em diante, de 16 a 90 s. Ela joga quando as duas coisas terminam. Com "Partida de teste" ela não espera, só calcula. Ela desiste quando a própria busca a vê 10 peões atrás (−1000 centipeões) ou levando mate em 3 lances seguidos dela, e só se não enxergar nenhum empate forçado. É o mesmo critério do bot do Lichess.</p>
+        <p class="note">A Luna joga assim que termina de calcular, sem espera extra; o primeiro lance dela é instantâneo. Ela desiste quando a própria busca a vê 10 peões atrás (−1000 centipeões) ou levando mate em 3 lances seguidos dela, e só se não enxergar nenhum empate forçado. É o mesmo critério do bot do Lichess.</p>
       </div>
       <div class="pane" id="pStudy" hidden>
         <div class="row">
@@ -242,8 +239,11 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
           </div>
           <button id="sFlip">Inverter tabuleiro</button>
         </div>
+        <div class="row">
+          <input type="checkbox" id="chkHint" checked><label for="chkHint">Luna sugere o próximo lance</label>
+        </div>
+        <div class="sugg" id="hintBox" hidden></div>
         <div id="editBox" class="pane" style="padding:0">
-          <p class="note">Escolha uma peça e clique nas casas para colocá-la (clicar de novo na mesma peça a remove). Com "Mover", clique numa peça e depois no destino.</p>
           <div class="palette" id="palette"></div>
           <div class="row">
             <label for="sTurn">Vez de jogar</label>
@@ -267,20 +267,13 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
         </div>
         <div id="anaBox" class="pane" style="padding:0" hidden>
           <div class="status" id="studyStatus"></div>
-          <div class="promo" id="sPromo" hidden></div>
           <div class="moves" id="studyMoves"></div>
           <div class="row">
             <button id="sUndo">Voltar lance</button>
             <button id="sReset">Voltar à posição montada</button>
           </div>
         </div>
-        <div class="row">
-          <input type="checkbox" id="chkHint"><label for="chkHint">Luna sugere o próximo lance</label>
-          <label for="selHintDepth">olhando</label>
-          <select id="selHintDepth"><option value="sched" selected>como nas partidas oficiais (até 20 s)</option><option value="5">5 lances à frente</option><option value="4">4 lances à frente</option><option value="3">3 lances à frente</option><option value="2">2 lances à frente</option></select>
-        </div>
-        <div class="sugg" id="hintBox" hidden></div>
-        <p class="note">Por padrão a sugestão pensa como a Luna nas partidas oficiais: até 20 s, aprofundando enquanto o tempo deixa, com no mínimo 2 meios-lances até o lance 9, 4 do 10 ao 16 e 5 do 17 em diante. Nas outras opções ela busca até a profundidade escolhida, sem limite de tempo (em posições cheias, 5 lances à frente levam alguns segundos). Os lances à frente são meios-lances: 5 são 3 dela e 2 do adversário, além das trocas que ela segue até o fim (quiescência) e dos xeques que ela estende. A linha esperada é a que a busca guardou como melhor para os dois lados. A sugestão vale tanto na montagem quanto ao jogar a partir da posição, para o lado que tem a vez. A avaliação é a da própria Luna, em peões: ela conta um empate como um pouco pior que zero para quem está pensando (o gene contempt).</p>
+        <p class="note">A sugestão pensa como a Luna nas partidas oficiais: até 20 s, aprofundando enquanto o tempo deixa, com no mínimo 2 meios-lances até o lance 9, 4 do 10 ao 16 e 5 do 17 em diante. Os lances à frente são meios-lances: 5 são 3 dela e 2 do adversário, além das trocas que ela segue até o fim (quiescência) e dos xeques que ela estende. A linha esperada é a que a busca guardou como melhor para os dois lados. A sugestão vale tanto na montagem quanto ao jogar a partir da posição, para o lado que tem a vez. A avaliação é a da própria Luna, em peões: ela conta um empate como um pouco pior que zero para quem está pensando (o gene contempt).</p>
       </div>
     </div>
   </div>
@@ -992,7 +985,38 @@ function mateBanner(b, names) {
   banner('Xeque-mate!', names ? names(winner) : `Vitória das ${side}.`, true);
   return true;
 }
+// Seletor de promoção sobre o tabuleiro: as 4 peças em coluna a partir da casa de destino, para dentro do tabuleiro.
+// Clicar fora ou apertar Esc cancela e o peão fica onde estava.
+let promoKey = null, promoFen = null;
+function closePromo() {
+  const box = $('promoPick'); box.hidden = true; box.innerHTML = ''; promoFen = null;
+  if (promoKey) { document.removeEventListener('keydown', promoKey); promoKey = null; }
+}
+function showPromo(b, ms, onPick, onCancel) {
+  closePromo();
+  promoFen = b.fen() + mode;
+  const to = ms[0].to, color = ms[0].to >> 3 === 7 ? 'w' : 'b';
+  const col = flipped ? 7 - (to & 7) : (to & 7), row = flipped ? (to >> 3) : 7 - (to >> 3), dir = row === 0 ? 1 : -1;
+  const box = $('promoPick');
+  [Q, R, B, N].forEach((pr, i) => {
+    const m = ms.find(x => x.promo === pr); if (!m) return;
+    const btn = document.createElement('button'), sp = document.createElement('span');
+    sp.className = 'pc ' + color + SYM[pr]; btn.appendChild(sp);
+    btn.dataset.promo = 'qrbn'[i];
+    btn.setAttribute('aria-label', 'Promover para ' + ['dama', 'torre', 'bispo', 'cavalo'][i]);
+    btn.style.left = col * 12.5 + '%'; btn.style.top = (row + dir * i) * 12.5 + '%';
+    btn.onclick = e => { e.stopPropagation(); closePromo(); onPick(m); };
+    box.appendChild(btn);
+  });
+  box.onclick = () => { closePromo(); if (onCancel) onCancel(); };
+  promoKey = e => { if (e.key === 'Escape') { closePromo(); if (onCancel) onCancel(); } };
+  document.addEventListener('keydown', promoKey);
+  box.hidden = false;
+  box.querySelector('button').focus();
+}
 function draw(b, opts = {}) {
+  // Redesenhar a mesma posição (ex.: chegou a sugestão da Luna) mantém o seletor; qualquer outra posição o fecha
+  if (promoFen !== null && b.fen() + mode !== promoFen) closePromo();
   boardEl.innerHTML = '';
   if (!mateBanner(b, opts.names)) banner(null);
   drawArrow(opts.arrow || null);
@@ -1141,13 +1165,6 @@ const play = { b: new Board(), side: 1, sel: -1, thinking: false, sans: [], over
 let tally = { w: 0, d: 0, l: 0, pts: 0 };
 try { tally = JSON.parse(localStorage.getItem('luna-placar')) || tally; } catch (e) {}
 
-// Tempo-alvo do lance da Luna (em segundos), pelo número do lance no xadrez
-function lunaDelay(moveNo) {
-  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-  if (moveNo <= 6) return 20;
-  if (moveNo < 40) return 1 + rnd(0, 15);
-  return rnd(16, 90);
-}
 const lunaColor = () => -play.side;
 function finish(over) {
   play.over = over;
@@ -1321,7 +1338,8 @@ function maybeLuna() {
   const b = play.b;
   if (play.over || play.side === 0 || b.turn === play.side) return;
   const token = ++play.token, t0 = Date.now();
-  const target = $('chkFast').checked ? 0 : lunaDelay(b.full);
+  // Sem espera artificial: a Luna joga assim que a busca termina (pedido do Lucas, 2026-12-11)
+  const target = 0;
   const depth = lunaDepth();
   play.thinking = true; play.wait = target; renderPlay();
   let res = null;
@@ -1363,13 +1381,7 @@ boardEl.addEventListener('click', e => {
   renderPlay();
 });
 function askPromo(ms) {
-  const box = $('promo'); box.innerHTML = ''; box.hidden = false;
-  for (const pr of [5, 4, 3, 2]) {
-    const m = ms.find(x => x.promo === pr);
-    const btn = document.createElement('button'); const sp = document.createElement('span'); sp.className = 'pc ' + (play.b.turn === 1 ? 'w' : 'b') + SYM[pr]; btn.appendChild(sp); btn.setAttribute('aria-label', 'Promover para ' + SYM[pr]);
-    btn.onclick = () => { box.hidden = true; doMove(m); };
-    box.appendChild(btn);
-  }
+  showPromo(play.b, ms, doMove, () => { play.sel = -1; renderPlay(); });
 }
 function disarm() { const btn = $('bResign'); btn.classList.remove('armed'); btn.textContent = 'Desistir'; clearTimeout(play.armed); play.armed = null; }
 $('bResign').onclick = () => {
@@ -1384,14 +1396,13 @@ $('bResign').onclick = () => {
 };
 function newGame() {
   cancelLuna(); disarm();
-  play.b = new Board(); play.sans = []; play.sel = -1; play.over = null; play.low = 0; play.lowAt = -1; play.ext = 0; $('lunaTime').textContent = ''; play.side = +$('selSide').value; $('promo').hidden = true;
+  play.b = new Board(); play.sans = []; play.sel = -1; play.over = null; play.low = 0; play.lowAt = -1; play.ext = 0; $('lunaTime').textContent = ''; play.side = +$('selSide').value;
   if (play.side === -1 && !flipped) flipped = true;
   if (play.side === 1 && flipped) flipped = false;
   renderPlay(); maybeLuna();
 }
 $('bNew').onclick = newGame;
 $('selSide').onchange = newGame;
-$('chkFast').onchange = () => { if (play.thinking) { cancelLuna(); maybeLuna(); } };
 $('bUndo').onclick = () => {
   if (play.thinking) return;
   const back = play.side === 0 ? 1 : (play.b.turn === play.side ? 2 : 1);
@@ -1524,7 +1535,7 @@ function editClick(s) {
   refreshSetup(); renderStudy();
 }
 function studyMove(m) {
-  study.sans.push(study.b.san(m)); study.b.push(m); study.sel = -1; $('sPromo').hidden = true; renderStudy();
+  study.sans.push(study.b.san(m)); study.b.push(m); study.sel = -1; renderStudy();
 }
 boardEl.addEventListener('click', e => {
   if (mode !== 'study') return;
@@ -1536,15 +1547,7 @@ boardEl.addEventListener('click', e => {
   if (study.sel >= 0) {
     const ms = b.legalMoves().filter(m => m.from === study.sel && m.to === s);
     if (ms.length === 1) return studyMove(ms[0]);
-    if (ms.length > 1) {
-      const box = $('sPromo'); box.innerHTML = ''; box.hidden = false;
-      for (const pr of [Q, R, B, N]) {
-        const m = ms.find(x => x.promo === pr), btn = document.createElement('button'), sp = document.createElement('span');
-        sp.className = 'pc ' + (b.turn === 1 ? 'w' : 'b') + SYM[pr]; btn.appendChild(sp); btn.setAttribute('aria-label', 'Promover para ' + SYM[pr]);
-        btn.onclick = () => studyMove(m); box.appendChild(btn);
-      }
-      return;
-    }
+    if (ms.length > 1) return showPromo(b, ms, studyMove, () => { study.sel = -1; renderStudy(); });
   }
   study.sel = b.sq[s] * b.turn > 0 && study.sel !== s ? s : -1;
   renderStudy();
@@ -1555,7 +1558,7 @@ function startAnalysis() {
   study.b = b; study.sans = []; study.sel = -1; study.edit = false; study.pick = -1;
   renderStudy();
 }
-$('sEdit').onclick = () => { study.edit = true; study.sel = -1; $('sPromo').hidden = true; renderStudy(); };
+$('sEdit').onclick = () => { study.edit = true; study.sel = -1; renderStudy(); };
 $('sAnalyze').onclick = startAnalysis;
 $('sFlip').onclick = () => { flipped = !flipped; renderStudy(); };
 $('sTurn').onchange = () => { refreshSetup(); renderStudy(); };
@@ -1580,7 +1583,7 @@ $('sUndo').onclick = () => { if (study.b.stack.length) { study.b.pop(); study.sa
 $('sReset').onclick = startAnalysis;
 
 // ---- sugestão da Luna: busca fora da tela principal (Web Worker) para a página não travar
-function hintKey() { const b = studyBoard(); return (study.edit ? 'e' : 'a') + b.fen() + '|' + b.stack.map(u => u.m.uci).join(' ') + '|' + $('selHintDepth').value; }
+function hintKey() { const b = studyBoard(); return (study.edit ? 'e' : 'a') + b.fen() + '|' + b.stack.map(u => u.m.uci).join(' ') ; }
 // Lance da Luna na profundidade pedida e a continuação que ela espera, refazendo a busca com um meio-lance a menos
 // a cada passo. Sem ruído, como a Luna oficial joga.
 function lunaLine(b, depth, genes) {
@@ -1596,7 +1599,7 @@ function lunaLine(b, depth, genes) {
   return { line, sans, score: s.lastScore, turn: b.turn, ms: Date.now() - t0, reached };
 }
 function stopHint() { if (study.cancel) { study.cancel(); study.cancel = null; } study.job++; }
-const hintDepth = () => ($('selHintDepth').value === 'sched' ? 'oficial' : +$('selHintDepth').value);
+const hintDepth = () => 'oficial';
 function requestHint() {
   if (mode !== 'study' || !$('chkHint').checked) return;
   if (study.edit && !studyValid()) return;
@@ -1638,7 +1641,6 @@ function renderHint() {
     `<div class="line">Linha esperada: ${txt.trim()}</div><div class="note">Avaliação: ${ev} · profundidade ${h.reached || h.depth} · ${(h.ms / 1000).toFixed(1)} s</div>`;
 }
 $('chkHint').onchange = () => { if (!$('chkHint').checked) { stopHint(); study.pending = ''; } renderStudy(); };
-$('selHintDepth').onchange = () => { stopHint(); study.pending = ''; renderStudy(); };
 loadSetup(START_FEN);
 
 // ---------- evolução ----------
@@ -1674,9 +1676,9 @@ loadSetup(START_FEN);
   $('lunaInfo').textContent = `Você joga contra a ${lunaName()}, a Luna oficial, com a avaliação e a busca do Python portadas para o navegador e conferidas contra o código original (mesmos lances, escores e número de posições em 75 posições de teste). A busca é a das partidas oficiais: aprofundamento iterativo com tabela de transposição, lances killer, history, poda por lance nulo, quiescência e extensão em xeque. Ela pensa até 20 s por lance, para antes quando o lance está claro e pode ir até 40 s em até 5 lances por partida, quando a busca está instável. O primeiro lance é sempre 1.e4 de brancas e 1...c6 de pretas. O navegador costuma calcular mais rápido que o Python, então nos mesmos 20 s ela pode ir um pouco mais fundo do que nas partidas oficiais.`;
 })();
 
-// ---------- início: última partida contra o Stockfish ----------
+// ---------- início: aba Estudo, com a sugestão da Luna ligada ----------
 mode = 'play'; renderPlay();
-setMode('sf');
+setMode('study');
 // Ganchos para os testes automáticos da página
 window.__tab = { play, doMove };
 })();
