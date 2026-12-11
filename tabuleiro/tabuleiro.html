@@ -220,9 +220,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
           <select id="selDepth"><option value="sched" selected>como nas partidas oficiais: até 20 s por lance (até 5 lances de 40 s)</option><option value="4">profundidade 4 fixa</option><option value="3">profundidade 3 fixa (mais rápida)</option><option value="2">profundidade 2 fixa</option></select>
         </div>
         <div class="row">
-          <input type="checkbox" id="chkFast"><label for="chkFast">Partida de teste: a Luna responde sem esperar</label>
-        </div>
-        <div class="row">
           <button id="bNew" class="primary">Nova partida</button>
           <button id="bUndo">Voltar lance</button>
           <button id="bResign" class="danger">Desistir</button>
@@ -232,7 +229,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
         <div class="moves" id="playMoves"></div>
         <div class="score" id="scoreBox"></div>
         <p class="note" id="lunaInfo"></p>
-        <p class="note">Além do cálculo, a Luna espera um tempo mínimo por lance, para a partida ter um ritmo de jogo: lances 1 a 6, 20 s; lances 7 a 39, 1 + X s (X de 0 a 15); do lance 40 em diante, de 16 a 90 s. Ela joga quando as duas coisas terminam. Com "Partida de teste" ela não espera, só calcula. Ela desiste quando a própria busca a vê 10 peões atrás (−1000 centipeões) ou levando mate em 3 lances seguidos dela, e só se não enxergar nenhum empate forçado. É o mesmo critério do bot do Lichess.</p>
+        <p class="note">A Luna joga assim que termina de calcular, sem espera extra; o primeiro lance dela é instantâneo. Ela desiste quando a própria busca a vê 10 peões atrás (−1000 centipeões) ou levando mate em 3 lances seguidos dela, e só se não enxergar nenhum empate forçado. É o mesmo critério do bot do Lichess.</p>
       </div>
       <div class="pane" id="pStudy" hidden>
         <div class="row">
@@ -1168,13 +1165,6 @@ const play = { b: new Board(), side: 1, sel: -1, thinking: false, sans: [], over
 let tally = { w: 0, d: 0, l: 0, pts: 0 };
 try { tally = JSON.parse(localStorage.getItem('luna-placar')) || tally; } catch (e) {}
 
-// Tempo-alvo do lance da Luna (em segundos), pelo número do lance no xadrez
-function lunaDelay(moveNo) {
-  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-  if (moveNo <= 6) return 20;
-  if (moveNo < 40) return 1 + rnd(0, 15);
-  return rnd(16, 90);
-}
 const lunaColor = () => -play.side;
 function finish(over) {
   play.over = over;
@@ -1348,7 +1338,8 @@ function maybeLuna() {
   const b = play.b;
   if (play.over || play.side === 0 || b.turn === play.side) return;
   const token = ++play.token, t0 = Date.now();
-  const target = $('chkFast').checked ? 0 : lunaDelay(b.full);
+  // Sem espera artificial: a Luna joga assim que a busca termina (pedido do Lucas, 2026-12-11)
+  const target = 0;
   const depth = lunaDepth();
   play.thinking = true; play.wait = target; renderPlay();
   let res = null;
@@ -1412,7 +1403,6 @@ function newGame() {
 }
 $('bNew').onclick = newGame;
 $('selSide').onchange = newGame;
-$('chkFast').onchange = () => { if (play.thinking) { cancelLuna(); maybeLuna(); } };
 $('bUndo').onclick = () => {
   if (play.thinking) return;
   const back = play.side === 0 ? 1 : (play.b.turn === play.side ? 2 : 1);

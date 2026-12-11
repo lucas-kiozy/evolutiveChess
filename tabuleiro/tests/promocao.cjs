@@ -97,6 +97,14 @@ async function playUntilPromotion(pg, flipped) {
   check(lay.hint, 'a sugestão da Luna devia vir marcada');
   check(!lay.depthSel, 'só a sugestão da Luna oficial devia existir (sem escolha de profundidade)');
   check(lay.above, 'o checkbox da sugestão devia ficar acima da paleta de peças');
+  // Sem espera artificial (pedido do Lucas, 2026-12-11): com a Luna de brancas, o 1.e4 fixo sai na hora
+  await pg2.click('#tPlay');
+  await pg2.selectOption('#selSide', '-1');
+  const t0 = Date.now();
+  await pg2.waitForFunction(() => window.__tab.play.b.stack.length >= 1, null, { timeout: 15000 });
+  const dt = Date.now() - t0;
+  check(dt < 3000, `o primeiro lance fixo da Luna levou ${dt} ms`);
+  check(await pieceAt(pg2, 'e4') === 'wP', 'o primeiro lance da Luna de brancas devia ser 1.e4');
   await br.close();
-  console.log('ok: layout do Estudo; promoção na aba Jogar (4 combinações de tela e orientação) e na aba Estudo');
+  console.log('ok: primeiro lance da Luna sem espera; layout do Estudo; promoção na aba Jogar (4 combinações de tela e orientação) e na aba Estudo');
 })().catch(e => { console.error(e); process.exit(1); });
