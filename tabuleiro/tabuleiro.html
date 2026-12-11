@@ -128,7 +128,6 @@ button.danger.armed { background: var(--loss); color: var(--panel) }
 input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0 }
 .credit { max-width: 1120px; margin: 20px auto 0; font-size: 13px; color: var(--muted) }
 .credit a { color: var(--accent) }
-.promo { display: flex; gap: 6px }
 .frame { position: relative }
 /* Aviso de fim de partida sobre o tabuleiro (xeque-mate em destaque) */
 .endBanner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; pointer-events: none; text-align: center; background: var(--panel); color: var(--fg); border: 3px solid var(--accent); border-radius: 12px; padding: 14px 22px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); max-width: 86%; display: grid; gap: 2px }
@@ -154,7 +153,9 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
 @keyframes spin { to { transform: rotate(360deg) } }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s } }
 .sugg .line { font: 14px var(--f-mono); color: var(--muted) }
-.promo button { width: 52px; height: 52px; padding: 0; position: relative; background: var(--sq-light) }
+.promoPick { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, .45) }
+.promoPick button { position: absolute; width: 12.5%; height: 12.5%; padding: 0; border: 0; border-radius: 50%; background: var(--sq-light); box-shadow: 0 2px 8px rgba(0, 0, 0, .5); cursor: pointer }
+.promoPick button:hover, .promoPick button:focus-visible { border-radius: 4px; background: #fff; outline: 3px solid var(--accent); outline-offset: -3px }
 
 </style>
 
@@ -167,7 +168,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
   <div class="main">
     <div class="boardcol">
       <div class="player" id="topPlayer"></div>
-      <div class="frame"><div class="board" id="board" role="grid" aria-label="Tabuleiro"></div><svg class="arrow" id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="endBanner" id="endBanner" role="status" hidden></div></div>
+      <div class="frame"><div class="board" id="board" role="grid" aria-label="Tabuleiro"></div><svg class="arrow" id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="endBanner" id="endBanner" role="status" hidden></div><div class="promoPick" id="promoPick" role="dialog" aria-label="Escolha a peça da promoção" hidden></div></div>
       <div class="player" id="botPlayer"></div>
       <div class="controls" id="replayCtl">
         <button id="bStart" aria-label="Início">⏮</button>
@@ -228,7 +229,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
         </div>
         <div class="status" id="playStatus"></div>
         <p class="note" id="lunaTime"></p>
-        <div class="promo" id="promo" hidden></div>
         <div class="moves" id="playMoves"></div>
         <div class="score" id="scoreBox"></div>
         <p class="note" id="lunaInfo"></p>
@@ -267,7 +267,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
         </div>
         <div id="anaBox" class="pane" style="padding:0" hidden>
           <div class="status" id="studyStatus"></div>
-          <div class="promo" id="sPromo" hidden></div>
           <div class="moves" id="studyMoves"></div>
           <div class="row">
             <button id="sUndo">Voltar lance</button>
@@ -992,7 +991,38 @@ function mateBanner(b, names) {
   banner('Xeque-mate!', names ? names(winner) : `Vitória das ${side}.`, true);
   return true;
 }
+// Seletor de promoção sobre o tabuleiro: as 4 peças em coluna a partir da casa de destino, para dentro do tabuleiro.
+// Clicar fora ou apertar Esc cancela e o peão fica onde estava.
+let promoKey = null, promoFen = null;
+function closePromo() {
+  const box = $('promoPick'); box.hidden = true; box.innerHTML = ''; promoFen = null;
+  if (promoKey) { document.removeEventListener('keydown', promoKey); promoKey = null; }
+}
+function showPromo(b, ms, onPick, onCancel) {
+  closePromo();
+  promoFen = b.fen() + mode;
+  const to = ms[0].to, color = ms[0].to >> 3 === 7 ? 'w' : 'b';
+  const col = flipped ? 7 - (to & 7) : (to & 7), row = flipped ? (to >> 3) : 7 - (to >> 3), dir = row === 0 ? 1 : -1;
+  const box = $('promoPick');
+  [Q, R, B, N].forEach((pr, i) => {
+    const m = ms.find(x => x.promo === pr); if (!m) return;
+    const btn = document.createElement('button'), sp = document.createElement('span');
+    sp.className = 'pc ' + color + SYM[pr]; btn.appendChild(sp);
+    btn.dataset.promo = 'qrbn'[i];
+    btn.setAttribute('aria-label', 'Promover para ' + ['dama', 'torre', 'bispo', 'cavalo'][i]);
+    btn.style.left = col * 12.5 + '%'; btn.style.top = (row + dir * i) * 12.5 + '%';
+    btn.onclick = e => { e.stopPropagation(); closePromo(); onPick(m); };
+    box.appendChild(btn);
+  });
+  box.onclick = () => { closePromo(); if (onCancel) onCancel(); };
+  promoKey = e => { if (e.key === 'Escape') { closePromo(); if (onCancel) onCancel(); } };
+  document.addEventListener('keydown', promoKey);
+  box.hidden = false;
+  box.querySelector('button').focus();
+}
 function draw(b, opts = {}) {
+  // Redesenhar a mesma posição (ex.: chegou a sugestão da Luna) mantém o seletor; qualquer outra posição o fecha
+  if (promoFen !== null && b.fen() + mode !== promoFen) closePromo();
   boardEl.innerHTML = '';
   if (!mateBanner(b, opts.names)) banner(null);
   drawArrow(opts.arrow || null);
@@ -1363,13 +1393,7 @@ boardEl.addEventListener('click', e => {
   renderPlay();
 });
 function askPromo(ms) {
-  const box = $('promo'); box.innerHTML = ''; box.hidden = false;
-  for (const pr of [5, 4, 3, 2]) {
-    const m = ms.find(x => x.promo === pr);
-    const btn = document.createElement('button'); const sp = document.createElement('span'); sp.className = 'pc ' + (play.b.turn === 1 ? 'w' : 'b') + SYM[pr]; btn.appendChild(sp); btn.setAttribute('aria-label', 'Promover para ' + SYM[pr]);
-    btn.onclick = () => { box.hidden = true; doMove(m); };
-    box.appendChild(btn);
-  }
+  showPromo(play.b, ms, doMove, () => { play.sel = -1; renderPlay(); });
 }
 function disarm() { const btn = $('bResign'); btn.classList.remove('armed'); btn.textContent = 'Desistir'; clearTimeout(play.armed); play.armed = null; }
 $('bResign').onclick = () => {
@@ -1384,7 +1408,7 @@ $('bResign').onclick = () => {
 };
 function newGame() {
   cancelLuna(); disarm();
-  play.b = new Board(); play.sans = []; play.sel = -1; play.over = null; play.low = 0; play.lowAt = -1; play.ext = 0; $('lunaTime').textContent = ''; play.side = +$('selSide').value; $('promo').hidden = true;
+  play.b = new Board(); play.sans = []; play.sel = -1; play.over = null; play.low = 0; play.lowAt = -1; play.ext = 0; $('lunaTime').textContent = ''; play.side = +$('selSide').value;
   if (play.side === -1 && !flipped) flipped = true;
   if (play.side === 1 && flipped) flipped = false;
   renderPlay(); maybeLuna();
@@ -1524,7 +1548,7 @@ function editClick(s) {
   refreshSetup(); renderStudy();
 }
 function studyMove(m) {
-  study.sans.push(study.b.san(m)); study.b.push(m); study.sel = -1; $('sPromo').hidden = true; renderStudy();
+  study.sans.push(study.b.san(m)); study.b.push(m); study.sel = -1; renderStudy();
 }
 boardEl.addEventListener('click', e => {
   if (mode !== 'study') return;
@@ -1536,15 +1560,7 @@ boardEl.addEventListener('click', e => {
   if (study.sel >= 0) {
     const ms = b.legalMoves().filter(m => m.from === study.sel && m.to === s);
     if (ms.length === 1) return studyMove(ms[0]);
-    if (ms.length > 1) {
-      const box = $('sPromo'); box.innerHTML = ''; box.hidden = false;
-      for (const pr of [Q, R, B, N]) {
-        const m = ms.find(x => x.promo === pr), btn = document.createElement('button'), sp = document.createElement('span');
-        sp.className = 'pc ' + (b.turn === 1 ? 'w' : 'b') + SYM[pr]; btn.appendChild(sp); btn.setAttribute('aria-label', 'Promover para ' + SYM[pr]);
-        btn.onclick = () => studyMove(m); box.appendChild(btn);
-      }
-      return;
-    }
+    if (ms.length > 1) return showPromo(b, ms, studyMove, () => { study.sel = -1; renderStudy(); });
   }
   study.sel = b.sq[s] * b.turn > 0 && study.sel !== s ? s : -1;
   renderStudy();
@@ -1555,7 +1571,7 @@ function startAnalysis() {
   study.b = b; study.sans = []; study.sel = -1; study.edit = false; study.pick = -1;
   renderStudy();
 }
-$('sEdit').onclick = () => { study.edit = true; study.sel = -1; $('sPromo').hidden = true; renderStudy(); };
+$('sEdit').onclick = () => { study.edit = true; study.sel = -1; renderStudy(); };
 $('sAnalyze').onclick = startAnalysis;
 $('sFlip').onclick = () => { flipped = !flipped; renderStudy(); };
 $('sTurn').onchange = () => { refreshSetup(); renderStudy(); };
