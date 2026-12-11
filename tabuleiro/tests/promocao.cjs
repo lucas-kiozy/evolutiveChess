@@ -83,6 +83,20 @@ async function playUntilPromotion(pg, flipped) {
   await pg.click('#promoPick button[data-promo="q"]');
   check(await pieceAt(pg, 'e1') === 'bQ', '[Estudo] promoção para dama não pôs dama preta em e1');
   check(errs.length === 0, `[Estudo] erros de JS: ${errs.join('; ')}`);
+  // Layout pedido pelo Lucas (2026-12-11): abas Estudo, Jogar, Contra o Stockfish; o Estudo abre primeiro,
+  // com a sugestão da Luna oficial ligada e o checkbox acima da montagem de posição
+  const pg2 = await br.newPage({ viewport: { width: 1400, height: 900 } });
+  await pg2.goto(URL);
+  const lay = await pg2.evaluate(() => ({
+    tabs: [...document.querySelectorAll('[role=tab]')].map(t => t.id + (t.getAttribute('aria-selected') === 'true' ? '*' : '')).join(' '),
+    hint: document.getElementById('chkHint').checked,
+    depthSel: !!document.getElementById('selHintDepth'),
+    above: document.getElementById('chkHint').getBoundingClientRect().y < document.getElementById('palette').getBoundingClientRect().y,
+  }));
+  check(lay.tabs === 'tStudy* tPlay tSf', `abas fora da ordem ou aba inicial errada: ${lay.tabs}`);
+  check(lay.hint, 'a sugestão da Luna devia vir marcada');
+  check(!lay.depthSel, 'só a sugestão da Luna oficial devia existir (sem escolha de profundidade)');
+  check(lay.above, 'o checkbox da sugestão devia ficar acima da paleta de peças');
   await br.close();
-  console.log('ok: promoção na aba Jogar (4 combinações de tela e orientação) e na aba Estudo');
+  console.log('ok: layout do Estudo; promoção na aba Jogar (4 combinações de tela e orientação) e na aba Estudo');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -188,9 +188,9 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
 
     <div class="panel">
       <div class="tabs" role="tablist">
-        <button role="tab" id="tSf" aria-selected="true">Contra o Stockfish</button>
+        <button role="tab" id="tStudy" aria-selected="true">Estudo</button>
         <button role="tab" id="tPlay" aria-selected="false">Jogar</button>
-        <button role="tab" id="tStudy" aria-selected="false">Estudo</button>
+        <button role="tab" id="tSf" aria-selected="false">Contra o Stockfish</button>
       </div>
 
       <div class="pane" id="pSf">
@@ -242,8 +242,11 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
           </div>
           <button id="sFlip">Inverter tabuleiro</button>
         </div>
+        <div class="row">
+          <input type="checkbox" id="chkHint" checked><label for="chkHint">Luna sugere o próximo lance</label>
+        </div>
+        <div class="sugg" id="hintBox" hidden></div>
         <div id="editBox" class="pane" style="padding:0">
-          <p class="note">Escolha uma peça e clique nas casas para colocá-la (clicar de novo na mesma peça a remove). Com "Mover", clique numa peça e depois no destino.</p>
           <div class="palette" id="palette"></div>
           <div class="row">
             <label for="sTurn">Vez de jogar</label>
@@ -273,13 +276,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
             <button id="sReset">Voltar à posição montada</button>
           </div>
         </div>
-        <div class="row">
-          <input type="checkbox" id="chkHint"><label for="chkHint">Luna sugere o próximo lance</label>
-          <label for="selHintDepth">olhando</label>
-          <select id="selHintDepth"><option value="sched" selected>como nas partidas oficiais (até 20 s)</option><option value="5">5 lances à frente</option><option value="4">4 lances à frente</option><option value="3">3 lances à frente</option><option value="2">2 lances à frente</option></select>
-        </div>
-        <div class="sugg" id="hintBox" hidden></div>
-        <p class="note">Por padrão a sugestão pensa como a Luna nas partidas oficiais: até 20 s, aprofundando enquanto o tempo deixa, com no mínimo 2 meios-lances até o lance 9, 4 do 10 ao 16 e 5 do 17 em diante. Nas outras opções ela busca até a profundidade escolhida, sem limite de tempo (em posições cheias, 5 lances à frente levam alguns segundos). Os lances à frente são meios-lances: 5 são 3 dela e 2 do adversário, além das trocas que ela segue até o fim (quiescência) e dos xeques que ela estende. A linha esperada é a que a busca guardou como melhor para os dois lados. A sugestão vale tanto na montagem quanto ao jogar a partir da posição, para o lado que tem a vez. A avaliação é a da própria Luna, em peões: ela conta um empate como um pouco pior que zero para quem está pensando (o gene contempt).</p>
+        <p class="note">A sugestão pensa como a Luna nas partidas oficiais: até 20 s, aprofundando enquanto o tempo deixa, com no mínimo 2 meios-lances até o lance 9, 4 do 10 ao 16 e 5 do 17 em diante. Os lances à frente são meios-lances: 5 são 3 dela e 2 do adversário, além das trocas que ela segue até o fim (quiescência) e dos xeques que ela estende. A linha esperada é a que a busca guardou como melhor para os dois lados. A sugestão vale tanto na montagem quanto ao jogar a partir da posição, para o lado que tem a vez. A avaliação é a da própria Luna, em peões: ela conta um empate como um pouco pior que zero para quem está pensando (o gene contempt).</p>
       </div>
     </div>
   </div>
@@ -1596,7 +1593,7 @@ $('sUndo').onclick = () => { if (study.b.stack.length) { study.b.pop(); study.sa
 $('sReset').onclick = startAnalysis;
 
 // ---- sugestão da Luna: busca fora da tela principal (Web Worker) para a página não travar
-function hintKey() { const b = studyBoard(); return (study.edit ? 'e' : 'a') + b.fen() + '|' + b.stack.map(u => u.m.uci).join(' ') + '|' + $('selHintDepth').value; }
+function hintKey() { const b = studyBoard(); return (study.edit ? 'e' : 'a') + b.fen() + '|' + b.stack.map(u => u.m.uci).join(' ') ; }
 // Lance da Luna na profundidade pedida e a continuação que ela espera, refazendo a busca com um meio-lance a menos
 // a cada passo. Sem ruído, como a Luna oficial joga.
 function lunaLine(b, depth, genes) {
@@ -1612,7 +1609,7 @@ function lunaLine(b, depth, genes) {
   return { line, sans, score: s.lastScore, turn: b.turn, ms: Date.now() - t0, reached };
 }
 function stopHint() { if (study.cancel) { study.cancel(); study.cancel = null; } study.job++; }
-const hintDepth = () => ($('selHintDepth').value === 'sched' ? 'oficial' : +$('selHintDepth').value);
+const hintDepth = () => 'oficial';
 function requestHint() {
   if (mode !== 'study' || !$('chkHint').checked) return;
   if (study.edit && !studyValid()) return;
@@ -1654,7 +1651,6 @@ function renderHint() {
     `<div class="line">Linha esperada: ${txt.trim()}</div><div class="note">Avaliação: ${ev} · profundidade ${h.reached || h.depth} · ${(h.ms / 1000).toFixed(1)} s</div>`;
 }
 $('chkHint').onchange = () => { if (!$('chkHint').checked) { stopHint(); study.pending = ''; } renderStudy(); };
-$('selHintDepth').onchange = () => { stopHint(); study.pending = ''; renderStudy(); };
 loadSetup(START_FEN);
 
 // ---------- evolução ----------
@@ -1690,9 +1686,9 @@ loadSetup(START_FEN);
   $('lunaInfo').textContent = `Você joga contra a ${lunaName()}, a Luna oficial, com a avaliação e a busca do Python portadas para o navegador e conferidas contra o código original (mesmos lances, escores e número de posições em 75 posições de teste). A busca é a das partidas oficiais: aprofundamento iterativo com tabela de transposição, lances killer, history, poda por lance nulo, quiescência e extensão em xeque. Ela pensa até 20 s por lance, para antes quando o lance está claro e pode ir até 40 s em até 5 lances por partida, quando a busca está instável. O primeiro lance é sempre 1.e4 de brancas e 1...c6 de pretas. O navegador costuma calcular mais rápido que o Python, então nos mesmos 20 s ela pode ir um pouco mais fundo do que nas partidas oficiais.`;
 })();
 
-// ---------- início: última partida contra o Stockfish ----------
+// ---------- início: aba Estudo, com a sugestão da Luna ligada ----------
 mode = 'play'; renderPlay();
-setMode('sf');
+setMode('study');
 // Ganchos para os testes automáticos da página
 window.__tab = { play, doMove };
 })();
