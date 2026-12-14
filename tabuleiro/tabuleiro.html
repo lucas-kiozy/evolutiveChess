@@ -614,7 +614,7 @@ function kingShield(king, side, own) {
 }
 
 function evaluate(board, genes) {
-  const g = genes.quiescence_depth === undefined ? withDefaults(genes) : genes;
+  const g = genes.quiescence_depth === undefined || genes.turn_bonus === undefined ? withDefaults(genes) : genes;
   let material = 0, pst = 0, npm = 0;
   const bishops = [0, 0], files = [new Array(8).fill(0), new Array(8).fill(0)], pawns = [[], []], rooks = [[], []], kings = [0, 0];
   for (let s = 0; s < 64; s++) {
@@ -660,11 +660,12 @@ function evaluate(board, genes) {
   }
   if (g.mobility) score += g.mobility * (board.mobility(true) - board.mobility(false));
   if (g.check_bonus && board.inCheck()) score -= board.turn === 1 ? g.check_bonus : -g.check_bonus;
-  return board.turn === 1 ? score : -score;
+  // Bônus de vez de jogar (gene fixo turn_bonus, luna.genome.FIXED_GENE_SPECS; 0 até a luna-v6)
+  return (board.turn === 1 ? score : -score) + g.turn_bonus;
 }
 
 // Genes que faltam em genomas salvos antes deles (luna.genome.LEGACY_DEFAULTS)
-const LEGACY_DEFAULTS = { passed_pawn_rank: 0, king_edge: 0, king_proximity: 0, king_open_file: 0, quiescence_depth: 4, contempt: 50, check_extension: 0 };
+const LEGACY_DEFAULTS = { passed_pawn_rank: 0, king_edge: 0, king_proximity: 0, king_open_file: 0, quiescence_depth: 4, contempt: 50, check_extension: 0, turn_bonus: 0 };
 const withDefaults = genes => ({ ...LEGACY_DEFAULTS, ...genes });
 
 // Busca da Luna: porte fiel de luna/search.py (main de 2026-11-29, PR #28) para o navegador.

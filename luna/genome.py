@@ -55,6 +55,20 @@ GENE_SPECS: dict[str, tuple[float, float, float]] = {
 
 GENE_NAMES: tuple[str, ...] = tuple(GENE_SPECS)
 
+#: Genes fixos: fazem parte do genoma (viajam com a versão, a catraca e o tabuleiro), mas
+#: ficam fora da evolução e do SPSA: o cruzamento copia do primeiro pai e a mutação não
+#: mexe neles. Ficam fora de ``GENE_SPECS`` para os treinos e SPSAs antigos sorteiem
+#: exatamente os mesmos números. Faltando no arquivo, valem o padrão (o jogo antigo).
+#:
+#: ``turn_bonus``: bônus de vez de jogar ("tempo"), em centipeões, somado à avaliação do
+#: lado que tem a vez. Sem ele o escore oscila de 20 a 30 cp entre profundidades pares e
+#: ímpares, e a extensão de xeque fazia a luna-v6 preferir 2...Qa5+ contra 1.e4 c6 2.d4
+#: (revisão da abertura de 2026-12-14, decisão do Lucas: luna-v6.1).
+FIXED_GENE_SPECS: dict[str, tuple[float, float, float]] = {
+    "turn_bonus": (0.0, 50.0, 0.0),
+}
+FIXED_GENE_NAMES: tuple[str, ...] = tuple(FIXED_GENE_SPECS)
+
 #: Genes inteiros: arredondados e, na mutação, mudam pelo menos uma unidade.
 INTEGER_GENES = frozenset({"quiescence_depth", "check_extension"})
 
@@ -81,7 +95,10 @@ class Genome:
         missing = set(GENE_NAMES) - set(self.genes)
         if missing:
             raise ValueError(f"Genes faltando: {sorted(missing)}")
-        self.genes = {name: clip(name, float(self.genes[name])) for name in GENE_NAMES}
+        genes = {name: clip(name, float(self.genes[name])) for name in GENE_NAMES}
+        for name, (_, _, default) in FIXED_GENE_SPECS.items():
+            genes[name] = clip(name, float(self.genes.get(name, default)))
+        self.genes = genes
 
     @classmethod
     def reference(cls, id: str = "ref") -> "Genome":
@@ -105,7 +122,7 @@ class Genome:
 
 
 def clip(name: str, value: float) -> float:
-    lo, hi, _ = GENE_SPECS[name]
+    lo, hi, _ = GENE_SPECS[name] if name in GENE_SPECS else FIXED_GENE_SPECS[name]
     value = min(hi, max(lo, value))
     return float(round(value)) if name in INTEGER_GENES else value
 
@@ -113,6 +130,7 @@ def clip(name: str, value: float) -> float:
 def crossover(a: Genome, b: Genome, rng: random.Random, id: str = "") -> Genome:
     """Cruzamento uniforme: cada gene vem de um dos pais com chance 1/2."""
     genes = {n: (a.genes[n] if rng.random() < 0.5 else b.genes[n]) for n in GENE_NAMES}
+    genes.update({n: a.genes[n] for n in FIXED_GENE_NAMES})  # sem sorteio: fixos
     return Genome(genes, id=id, parents=(a.id, b.id))
 
 

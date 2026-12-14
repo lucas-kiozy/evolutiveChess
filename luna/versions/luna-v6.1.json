@@ -1,0 +1,78 @@
+{
+  "name": "luna-v6.1",
+  "created": "2026-12-14T13:00:13+00:00",
+  "notes": "luna-v6 com o gene fixo turn_bonus = 15 cp (bônus de vez de jogar). Corrige a dama cedo na abertura (2...Qa5+ contra 1.e4 c6 2.d4), causada pela oscilação par/ímpar do escore somada à extensão de xeque. Revisão da abertura de 2026-12-14, decisão do Lucas. Candidata: vai para a catraca.",
+  "source": {
+    "base": "luna-v6",
+    "revisao": "revisoes/especialistas-abertura-2026-12-14",
+    "mudanca": {
+      "turn_bonus": 15.0
+    },
+    "calibracao": "luna-treinos/abertura-dama/v61/calib-*.json"
+  },
+  "search": {
+    "depth": 2,
+    "noise": 5.0,
+    "quiescence_depth": null,
+    "contempt": null,
+    "deep_depth": null,
+    "deep_from_move": 8,
+    "deep_to_move": 12,
+    "schedule": [
+      [
+        1,
+        2
+      ],
+      [
+        11,
+        3
+      ],
+      [
+        30,
+        4
+      ],
+      [
+        46,
+        5
+      ]
+    ],
+    "time_limit": null,
+    "heuristics": true,
+    "extra_depth": 0,
+    "budget": null,
+    "node_limit": 200000,
+    "null_move": true,
+    "lmr": false,
+    "aspiration": false
+  },
+  "genome": {
+    "id": "luna-v6.1",
+    "parents": [
+      "spsa1-final"
+    ],
+    "genes": {
+      "pawn": 90.28106174166966,
+      "knight": 259.496163662312,
+      "bishop": 294.1249298293917,
+      "rook": 474.3824232066032,
+      "queen": 948.5727554855139,
+      "pst_weight": 0.7866487080807476,
+      "mobility": 2.9638357383475014,
+      "bishop_pair": 17.410622106176152,
+      "doubled_pawn": 13.261031569443698,
+      "isolated_pawn": 10.190383863659578,
+      "passed_pawn": 38.58226756179228,
+      "rook_open_file": 23.795604873433913,
+      "king_shield": 6.740650782402876,
+      "check_bonus": 10.547330505961071,
+      "passed_pawn_rank": 12.392490800776978,
+      "king_edge": 5.4048934243173985,
+      "king_proximity": 13.185738627623994,
+      "king_open_file": 7.128773662387882,
+      "quiescence_depth": 8.0,
+      "contempt": 46.29035878033474,
+      "check_extension": 2.0,
+      "turn_bonus": 15.0
+    }
+  }
+}
