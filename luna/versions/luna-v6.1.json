@@ -1,14 +1,30 @@
 {
   "name": "luna-v6.1",
   "created": "2026-12-14T13:00:13+00:00",
-  "notes": "luna-v6 com o gene fixo turn_bonus = 15 cp (bônus de vez de jogar). Corrige a dama cedo na abertura (2...Qa5+ contra 1.e4 c6 2.d4), causada pela oscilação par/ímpar do escore somada à extensão de xeque. Revisão da abertura de 2026-12-14, decisão do Lucas. Candidata: vai para a catraca.",
+  "notes": "luna-v6 com o gene fixo turn_bonus = 15 cp (bônus de vez de jogar). Corrige a dama cedo na abertura (2...Qa5+ contra 1.e4 c6 2.d4), causada pela oscilação par/ímpar do escore somada à extensão de xeque. Oficial desde 2026-12-14 por decisão do Lucas, validada por não-inferioridade (300 pares, -4 Elo, IC 95% -29 a +21), sem catraca.",
   "source": {
     "base": "luna-v6",
     "revisao": "revisoes/especialistas-abertura-2026-12-14",
     "mudanca": {
       "turn_bonus": 15.0
     },
-    "calibracao": "luna-treinos/abertura-dama/v61/calib-*.json"
+    "calibracao": "luna-treinos/abertura-dama/v61/calib-*.json",
+    "validacao": {
+      "confronto": "luna-treinos/abertura-dama/v61/pares.jsonl",
+      "pares": 300,
+      "V-E-D": [
+        261,
+        71,
+        268
+      ],
+      "elo": -4.1,
+      "ic95": [
+        -29.2,
+        21.0
+      ],
+      "condicao": "busca do treino (escala 2/3/4/5, 200 mil nós, ruído 5 separado por lado, lance nulo), a partir de 1.e4 c6 / 1.d4 c6 / 1.e4 + 1 lance aleatório bom",
+      "decisao": "2026-12-14, Lucas: adotar sem catraca (a catraca exige ganho de +15 Elo e a mudança é uma correção neutra)"
+    }
   },
   "search": {
     "depth": 2,
