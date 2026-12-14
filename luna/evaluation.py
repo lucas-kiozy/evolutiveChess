@@ -295,7 +295,8 @@ def _evaluate_rest(
     if g["check_bonus"] and state.is_check():
         score -= g["check_bonus"] if state.white_to_move else -g["check_bonus"]
 
-    return score if state.white_to_move else -score
+    # Bônus de vez de jogar (gene fixo ``turn_bonus``; 0 até a luna-v6).
+    return (score if state.white_to_move else -score) + g["turn_bonus"]
 
 
 def _is_passed(square: int, side: int, enemy_pawns: list[int]) -> bool:

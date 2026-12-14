@@ -40,7 +40,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional
 
-from luna.genome import GENE_NAMES, GENE_SPECS, INTEGER_GENES, Genome
+from luna.genome import FIXED_GENE_NAMES, GENE_NAMES, GENE_SPECS, INTEGER_GENES, Genome
 from luna.openings import BOOKS, book_hash
 from luna.storage import read_jsonl
 
@@ -125,6 +125,7 @@ def to_u(genes: dict) -> list[float]:
 def from_u(u: list[float], fixed: dict) -> dict:
     """Theta normalizado -> genes reais, com os genes inteiros fixos da base."""
     genes = {n: fixed[n] for n in INTEGER_GENES}
+    genes.update({n: fixed[n] for n in FIXED_GENE_NAMES if n in fixed})
     for n, x in zip(SPSA_GENES, u):
         lo, hi, _ = GENE_SPECS[n]
         genes[n] = lo + x * (hi - lo)

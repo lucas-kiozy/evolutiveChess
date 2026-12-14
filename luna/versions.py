@@ -106,7 +106,7 @@ def export_version(
 def load_version(name_or_path: str | Path, versions_dir: str | Path | None = None) -> LunaVersion:
     """Carrega uma versão pelo nome (``luna-v1``) ou pelo caminho do arquivo."""
     path = Path(name_or_path)
-    if not path.suffix:
+    if path.suffix != ".json":  # nomes como ``luna-v6.1`` têm ponto, mas não são arquivos
         path = Path(versions_dir or VERSIONS_DIR) / f"{name_or_path}.json"
     return LunaVersion.from_dict(json.loads(path.read_text(encoding="utf-8")))
 
