@@ -1,7 +1,7 @@
 {
   "name": "luna-v6.1",
   "created": "2026-12-14T13:00:13+00:00",
-  "notes": "luna-v6 com o gene fixo turn_bonus = 15 cp (bônus de vez de jogar). Corrige a dama cedo na abertura (2...Qa5+ contra 1.e4 c6 2.d4), causada pela oscilação par/ímpar do escore somada à extensão de xeque. Oficial desde 2026-12-14 por decisão do Lucas, validada por não-inferioridade (300 pares, -4 Elo, IC 95% -29 a +21), sem catraca.",
+  "notes": "luna-v6 com o gene fixo turn_bonus = 15 cp (bônus de vez de jogar). Corrige a dama cedo na abertura (2...Qa5+ contra 1.e4 c6 2.d4), causada pela oscilação par/ímpar do escore somada à extensão de xeque. Oficial desde 2026-12-14 por decisão do Lucas, validada por não-inferioridade (300 pares, -4 Elo, IC 95% -29 a +21), sem catraca. Voltou a ser candidata em 2026-12-15: na etapa oficial (64 pares, parada por decisão do Lucas) fez -24 Elo contra a luna-v6 (IC 95% de -69 a +19), e a oficial voltou para a luna-v6.",
   "source": {
     "base": "luna-v6",
     "revisao": "revisoes/especialistas-abertura-2026-12-14",
@@ -24,6 +24,22 @@
       ],
       "condicao": "busca do treino (escala 2/3/4/5, 200 mil nós, ruído 5 separado por lado, lance nulo), a partir de 1.e4 c6 / 1.d4 c6 / 1.e4 + 1 lance aleatório bom",
       "decisao": "2026-12-14, Lucas: adotar sem catraca (a catraca exige ganho de +15 Elo e a mudança é uma correção neutra)"
+    },
+    "validacao_oficial": {
+      "dados": "luna-treinos/validacao-v61-oficial/",
+      "pares": 64,
+      "V-E-D": [
+        42,
+        35,
+        51
+      ],
+      "elo": -24.5,
+      "ic95": [
+        -68.8,
+        19.1
+      ],
+      "llr": -1.3,
+      "decisao": "2026-12-15, Lucas: voltar à luna-v6 e testar o bônus só na abertura"
     }
   },
   "search": {
