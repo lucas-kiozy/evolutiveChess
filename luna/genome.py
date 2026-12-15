@@ -64,8 +64,14 @@ GENE_NAMES: tuple[str, ...] = tuple(GENE_SPECS)
 #: lado que tem a vez. Sem ele o escore oscila de 20 a 30 cp entre profundidades pares e
 #: ímpares, e a extensão de xeque fazia a luna-v6 preferir 2...Qa5+ contra 1.e4 c6 2.d4
 #: (revisão da abertura de 2026-12-14, decisão do Lucas: luna-v6.1).
+#:
+#: ``turn_bonus_until``: o bônus só vale nas posições até esse lance (número da FEN); 0 =
+#: em todos os lances. Com o bônus no jogo inteiro (luna-v6.1) a Luna fez -24 Elo na etapa
+#: oficial (IC 95% de -69 a +19); a candidata seguinte o aplica só na abertura (decisão do
+#: Lucas em 2026-12-15).
 FIXED_GENE_SPECS: dict[str, tuple[float, float, float]] = {
     "turn_bonus": (0.0, 50.0, 0.0),
+    "turn_bonus_until": (0.0, 200.0, 0.0),
 }
 FIXED_GENE_NAMES: tuple[str, ...] = tuple(FIXED_GENE_SPECS)
 

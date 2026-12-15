@@ -614,7 +614,7 @@ function kingShield(king, side, own) {
 }
 
 function evaluate(board, genes) {
-  const g = genes.quiescence_depth === undefined || genes.turn_bonus === undefined ? withDefaults(genes) : genes;
+  const g = genes.quiescence_depth === undefined || genes.turn_bonus_until === undefined ? withDefaults(genes) : genes;
   let material = 0, pst = 0, npm = 0;
   const bishops = [0, 0], files = [new Array(8).fill(0), new Array(8).fill(0)], pawns = [[], []], rooks = [[], []], kings = [0, 0];
   for (let s = 0; s < 64; s++) {
@@ -661,11 +661,12 @@ function evaluate(board, genes) {
   if (g.mobility) score += g.mobility * (board.mobility(true) - board.mobility(false));
   if (g.check_bonus && board.inCheck()) score -= board.turn === 1 ? g.check_bonus : -g.check_bonus;
   // Bônus de vez de jogar (gene fixo turn_bonus, luna.genome.FIXED_GENE_SPECS; 0 até a luna-v6)
-  return (board.turn === 1 ? score : -score) + g.turn_bonus;
+  const bonus = g.turn_bonus && g.turn_bonus_until && board.full > g.turn_bonus_until ? 0 : g.turn_bonus;
+  return (board.turn === 1 ? score : -score) + bonus;
 }
 
 // Genes que faltam em genomas salvos antes deles (luna.genome.LEGACY_DEFAULTS)
-const LEGACY_DEFAULTS = { passed_pawn_rank: 0, king_edge: 0, king_proximity: 0, king_open_file: 0, quiescence_depth: 4, contempt: 50, check_extension: 0, turn_bonus: 0 };
+const LEGACY_DEFAULTS = { passed_pawn_rank: 0, king_edge: 0, king_proximity: 0, king_open_file: 0, quiescence_depth: 4, contempt: 50, check_extension: 0, turn_bonus: 0, turn_bonus_until: 0 };
 const withDefaults = genes => ({ ...LEGACY_DEFAULTS, ...genes });
 
 // Busca da Luna: porte fiel de luna/search.py (main de 2026-11-29, PR #28) para o navegador.
@@ -1670,7 +1671,7 @@ loadSetup(START_FEN);
   const origem = B.origin ? `${lunaName()} (${B.id}), ${B.origin}. ` : `${lunaName()} (${B.id}), primeira colocada da geração ${B.generation} do ${B.run_label || DATA.run_label}: ${st.wins} vitória(s), ${st.draws} empate(s) e ${st.losses} derrota(s) em ${st.games} partidas${st.mean_mate_moves ? `, mate médio em ${st.mean_mate_moves.toFixed(1)} lances` : ''}. `;
   const promo = P ? (P.etapa1 ? `Virou a Luna oficial ao passar pela catraca contra a ${P.official_id}: cerca de +16 a +19 Elo nas condições do treino (${P.etapa1.games} partidas na etapa rápida e mais na confirmação), com a direção confirmada nas condições oficiais (${P.wins}V ${P.draws}E ${P.losses}D em ${P.games} partidas; intervalo de 95% de cerca de +2 a +90 Elo). ` : `Virou a Luna oficial ao vencer a ${P.official_id} por ${P.wins}V ${P.draws}E ${P.losses}D em ${P.games} partidas (Elo +${Math.round(P.elo)} ± ${Math.round(P.elo_error)}). `) : '';
   $('bestInfo').textContent = `${origem}${promo}É ela que joga na aba Jogar e sugere lances na aba Estudo.`;
-  const NAMES = { pawn: 'Peão (centipeões)', knight: 'Cavalo', bishop: 'Bispo', rook: 'Torre', queen: 'Dama', pst_weight: 'Peso das tabelas peça-casa', mobility: 'Mobilidade', bishop_pair: 'Par de bispos', doubled_pawn: 'Peão dobrado (penalidade)', isolated_pawn: 'Peão isolado (penalidade)', passed_pawn: 'Peão passado', rook_open_file: 'Torre em coluna aberta', king_shield: 'Escudo de peões do rei', check_bonus: 'Bônus de xeque', passed_pawn_rank: 'Peão passado, bônus por avanço²', king_edge: 'Final: empurrar o rei inimigo à borda', king_proximity: 'Final: aproximar o próprio rei', turn_bonus: 'Bônus de vez de jogar (fixo)', king_open_file: 'Coluna aberta junto ao rei (penalidade)', quiescence_depth: 'Busca: meios-lances de quiescência', contempt: 'Busca: quanto um empate vale de menos', check_extension: 'Busca: extensões em xeque' };
+  const NAMES = { pawn: 'Peão (centipeões)', knight: 'Cavalo', bishop: 'Bispo', rook: 'Torre', queen: 'Dama', pst_weight: 'Peso das tabelas peça-casa', mobility: 'Mobilidade', bishop_pair: 'Par de bispos', doubled_pawn: 'Peão dobrado (penalidade)', isolated_pawn: 'Peão isolado (penalidade)', passed_pawn: 'Peão passado', rook_open_file: 'Torre em coluna aberta', king_shield: 'Escudo de peões do rei', check_bonus: 'Bônus de xeque', passed_pawn_rank: 'Peão passado, bônus por avanço²', king_edge: 'Final: empurrar o rei inimigo à borda', king_proximity: 'Final: aproximar o próprio rei', turn_bonus: 'Bônus de vez de jogar (fixo)', turn_bonus_until: 'Bônus de vez de jogar: até o lance (0 = sempre)', king_open_file: 'Coluna aberta junto ao rei (penalidade)', quiescence_depth: 'Busca: meios-lances de quiescência', contempt: 'Busca: quanto um empate vale de menos', check_extension: 'Busca: extensões em xeque' };
   let h = '<tr><th>Gene</th><th style="text-align:right">Valor</th></tr>';
   for (const k in B.genes) h += `<tr><td>${NAMES[k] || k}</td><td class="num">${B.genes[k].toFixed(2)}</td></tr>`;
   $('genes').innerHTML = h;

@@ -1,0 +1,80 @@
+{
+  "name": "luna-v6.2",
+  "created": "2026-12-15T12:48:06+00:00",
+  "notes": "luna-v6 com o bônus de vez de jogar de 15 cp só até o lance 10 (genes fixos turn_bonus = 15 e turn_bonus_until = 10). Corrige a dama cedo na abertura sem mexer no resto do jogo: a luna-v6.1, com o bônus no jogo inteiro, fez -24 Elo na etapa oficial. Decisão do Lucas em 2026-12-15. Candidata.",
+  "source": {
+    "base": "luna-v6",
+    "anterior": "luna-v6.1",
+    "revisao": "revisoes/especialistas-abertura-2026-12-14",
+    "mudanca": {
+      "turn_bonus": 15.0,
+      "turn_bonus_until": 10.0
+    }
+  },
+  "search": {
+    "depth": 2,
+    "noise": 5.0,
+    "quiescence_depth": null,
+    "contempt": null,
+    "deep_depth": null,
+    "deep_from_move": 8,
+    "deep_to_move": 12,
+    "schedule": [
+      [
+        1,
+        2
+      ],
+      [
+        11,
+        3
+      ],
+      [
+        30,
+        4
+      ],
+      [
+        46,
+        5
+      ]
+    ],
+    "time_limit": null,
+    "heuristics": true,
+    "extra_depth": 0,
+    "budget": null,
+    "node_limit": 200000,
+    "null_move": true,
+    "lmr": false,
+    "aspiration": false
+  },
+  "genome": {
+    "id": "luna-v6.2",
+    "parents": [
+      "spsa1-final"
+    ],
+    "genes": {
+      "pawn": 90.28106174166966,
+      "knight": 259.496163662312,
+      "bishop": 294.1249298293917,
+      "rook": 474.3824232066032,
+      "queen": 948.5727554855139,
+      "pst_weight": 0.7866487080807476,
+      "mobility": 2.9638357383475014,
+      "bishop_pair": 17.410622106176152,
+      "doubled_pawn": 13.261031569443698,
+      "isolated_pawn": 10.190383863659578,
+      "passed_pawn": 38.58226756179228,
+      "rook_open_file": 23.795604873433913,
+      "king_shield": 6.740650782402876,
+      "check_bonus": 10.547330505961071,
+      "passed_pawn_rank": 12.392490800776978,
+      "king_edge": 5.4048934243173985,
+      "king_proximity": 13.185738627623994,
+      "king_open_file": 7.128773662387882,
+      "quiescence_depth": 8.0,
+      "contempt": 46.29035878033474,
+      "check_extension": 2.0,
+      "turn_bonus": 15.0,
+      "turn_bonus_until": 10.0
+    }
+  }
+}
