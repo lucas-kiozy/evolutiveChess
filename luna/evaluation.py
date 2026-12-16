@@ -273,6 +273,15 @@ def _evaluate_rest(
             - g["king_open_file"] * open_near_king
         )
 
+    # Segurança do rei (genes fixos ``castle_rights`` e ``king_center``; 0 até a luna-v6.2).
+    if not endgame and (g["castle_rights"] or g["king_center"]):
+        for side, sign in ((1, 1), (0, -1)):
+            k = kings[side]
+            kf, kr = k & 7, k >> 3
+            exposed = 3 <= kf <= 5 or kr != (0 if side == 1 else 7)
+            rights = state.castling_rights(side == 1) if g["castle_rights"] else 0
+            score += sign * (g["castle_rights"] * rights - g["king_center"] * exposed)
+
     # Final com vantagem de pelo menos uma peça menor: empurrar o rei inimigo para a
     # borda e aproximar o próprio rei, que é como se dá mate com torre ou dama
     # ("mop-up"). Sem isso a Luna empatava finais ganhos pelo limite de lances.

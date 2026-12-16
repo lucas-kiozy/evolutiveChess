@@ -56,6 +56,11 @@ class ChessEngineGame:
         sign = 1 if white else -1
         return any(2 <= p * sign <= 5 for p in self._board.squares)
 
+    def castling_rights(self, white: bool) -> int:
+        """Quantos direitos de roque (0, 1 ou 2) o lado ainda tem."""
+        c = self._board.castling
+        return bin(c & (3 if white else 12)).count("1")
+
     def uci(self, move: int) -> str:
         return move_to_uci(move)
 

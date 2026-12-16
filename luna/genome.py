@@ -69,9 +69,16 @@ GENE_NAMES: tuple[str, ...] = tuple(GENE_SPECS)
 #: em todos os lances. Com o bônus no jogo inteiro (luna-v6.1) a Luna fez -24 Elo na etapa
 #: oficial (IC 95% de -69 a +19); a candidata seguinte o aplica só na abertura (decisão do
 #: Lucas em 2026-12-15).
+#:
+#: ``castle_rights`` e ``king_center`` (investigação da dama e do rei, 2026-12-16, pedido do
+#: Lucas): fora do final, cada direito de roque ainda disponível vale ``castle_rights`` cp, e
+#: o rei nas colunas d, e ou f, ou fora da primeira fileira, perde ``king_center`` cp. Sem
+#: eles, andar com o rei (Ke2, Kf1) custava quase o mesmo que rocar. 0 = jogo antigo.
 FIXED_GENE_SPECS: dict[str, tuple[float, float, float]] = {
     "turn_bonus": (0.0, 50.0, 0.0),
     "turn_bonus_until": (0.0, 200.0, 0.0),
+    "castle_rights": (0.0, 60.0, 0.0),
+    "king_center": (0.0, 100.0, 0.0),
 }
 FIXED_GENE_NAMES: tuple[str, ...] = tuple(FIXED_GENE_SPECS)
 

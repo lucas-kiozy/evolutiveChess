@@ -56,6 +56,10 @@ class GameState(Protocol):
         """Passa a vez (lance nulo); ``pop`` desfaz. Só fora de xeque."""
         ...
 
+    def castling_rights(self, white: bool) -> int:
+        """Direitos de roque que o lado ainda tem (0 a 2). Usado pelo gene ``castle_rights``."""
+        ...
+
     def has_non_pawn_material(self, white: bool) -> bool:
         """O lado ``white`` tem peça além de peões e rei?"""
         ...

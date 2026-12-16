@@ -69,6 +69,12 @@ class PythonChessGame:
         b, color = self._board, chess.WHITE if white else chess.BLACK
         return bool(b.occupied_co[color] & ~(b.pawns | b.kings))
 
+    def castling_rights(self, white: bool) -> int:
+        """Quantos direitos de roque (0, 1 ou 2) o lado ainda tem."""
+        color = chess.WHITE if white else chess.BLACK
+        b = self._board
+        return int(b.has_kingside_castling_rights(color)) + int(b.has_queenside_castling_rights(color))
+
     def uci(self, move: chess.Move) -> str:
         return move.uci()
 
