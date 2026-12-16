@@ -35,6 +35,10 @@ class ChessEngineGame:
     def ply(self) -> int:
         return self._board.ply
 
+    @property
+    def fullmove(self) -> int:
+        return self._board.fullmove_number
+
     def legal_moves(self) -> list[int]:
         return self._board.legal_moves()
 

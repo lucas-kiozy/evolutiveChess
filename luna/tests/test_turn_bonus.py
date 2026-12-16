@@ -62,3 +62,26 @@ def test_v61_no_longer_plays_early_queen_check():
 
     assert best("luna-v6") == "Qa5+"
     assert best("luna-v6.1") == "d5"
+
+
+def test_turn_bonus_until_limits_the_bonus_to_the_opening():
+    base = load_version("luna-v6").genome
+    v62 = load_version("luna-v6.2").genome
+    assert v62.genes["turn_bonus"] == 15.0 and v62.genes["turn_bonus_until"] == 10.0
+    assert load_version("luna-v6.1").genome.genes["turn_bonus_until"] == 0.0  # sempre
+    opening = _state("e4 c6 d4")
+    assert evaluate(opening, v62) == evaluate(opening, base) + 15.0
+    late = new_game(
+        "chess_engine", "r1bq1rk1/pp2bppp/2n1pn2/3p4/3P4/2NBPN2/PP3PPP/R2Q1RK1 w - - 0 11"
+    )
+    assert evaluate(late, v62) == evaluate(late, base)
+    at_limit = new_game(
+        "chess_engine", "r1bq1rk1/pp2bppp/2n1pn2/3p4/3P4/2NBPN2/PP3PPP/R2Q1RK1 w - - 0 10"
+    )
+    assert evaluate(at_limit, v62) == evaluate(at_limit, base) + 15.0
+
+
+def test_v62_no_longer_plays_early_queen_check():
+    searcher = Searcher(load_version("luna-v6.2").genome, SearchConfig(depth=4, null_move=True))
+    state = _state("d4 c6 c4")
+    assert state.san(searcher.choose_move(state)) == "d5"

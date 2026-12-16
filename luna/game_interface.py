@@ -42,6 +42,10 @@ class GameState(Protocol):
     def ply(self) -> int:
         """Número de meios-lances já jogados."""
 
+    @property
+    def fullmove(self) -> int:
+        """Número do lance (campo da FEN: começa em 1 e sobe depois do lance das pretas)."""
+
     def legal_moves(self) -> list[Move]: ...
 
     def push(self, move: Move) -> None: ...
