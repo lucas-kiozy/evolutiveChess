@@ -1,7 +1,7 @@
 {
   "name": "luna-v6.2",
   "created": "2026-12-15T12:48:06+00:00",
-  "notes": "luna-v6 com o bônus de vez de jogar de 15 cp só até o lance 10 (genes fixos turn_bonus = 15 e turn_bonus_until = 10). Corrige a dama cedo na abertura sem mexer no resto do jogo: a luna-v6.1, com o bônus no jogo inteiro, fez -24 Elo na etapa oficial. Decisão do Lucas em 2026-12-15. Candidata.",
+  "notes": "luna-v6 com o bônus de vez de jogar de 15 cp só até o lance 10 (genes fixos turn_bonus = 15 e turn_bonus_until = 10). Corrige a dama cedo na abertura sem mexer no resto do jogo. Oficial desde 2026-12-16, sem catraca, por decisão do Lucas.",
   "source": {
     "base": "luna-v6",
     "anterior": "luna-v6.1",
@@ -9,6 +9,35 @@
     "mudanca": {
       "turn_bonus": 15.0,
       "turn_bonus_until": 10.0
+    },
+    "validacao_treino": {
+      "pares": 300,
+      "V-E-D": [
+        278,
+        60,
+        262
+      ],
+      "elo": 9.3,
+      "ic95": [
+        -14.8,
+        33.5
+      ],
+      "local": "luna-treinos/abertura-dama/v62/"
+    },
+    "validacao_oficial": {
+      "pares": 64,
+      "V-E-D": [
+        46,
+        33,
+        49
+      ],
+      "elo": -8.1,
+      "ic95": [
+        -53.7,
+        37.1
+      ],
+      "llr": -0.48,
+      "local": "luna-treinos/validacao-v62-oficial/"
     }
   },
   "search": {
