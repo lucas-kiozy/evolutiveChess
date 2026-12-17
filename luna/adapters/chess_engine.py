@@ -9,13 +9,15 @@ from __future__ import annotations
 from typing import Iterable, Optional
 
 from chess_engine import BLACK, WHITE, Board, move_to_uci
-from chess_engine.tables import KNIGHT_ATTACKS, RAYS
+from chess_engine.tables import KING_ATTACKS, KNIGHT_ATTACKS, PAWN_ATTACKS, RAYS
 from luna.game_interface import Outcome
 
 _SYMBOL = {1: "P", 2: "N", 3: "B", 4: "R", 5: "Q", 6: "K"}
 _KNIGHT, _BISHOP, _ROOK, _QUEEN, _KING = 2, 3, 4, 5, 6
 _DIAGONAL = (4, 5, 6, 7)
 _ORTHOGONAL = (0, 1, 2, 3)
+#: Valores da troca estática (SEE), em centipeões: fixos, iguais para qualquer genoma.
+SEE_VALUE = (0, 100, 300, 300, 500, 900, 20000)
 
 
 class ChessEngineGame:
@@ -73,6 +75,39 @@ class ChessEngineGame:
 
     def is_checkmate(self) -> bool:
         return self._board.is_checkmate()
+
+    def legal_captures(self) -> list[int]:
+        """Só os lances legais que capturam ou promovem (quiescência)."""
+        return self._board.legal_captures()
+
+    def see(self, move: int) -> int:
+        """Troca estática na casa de destino (SEE), em centipeões, do ponto de vista de
+        quem joga: o saldo da sequência de capturas em que cada lado recaptura com a peça
+        menos valiosa e pode parar quando quiser. Ignora cravadas e xeques (aproximação
+        padrão). Raios-x aparecem porque as peças saem da cópia do tabuleiro."""
+        sq = list(self._board.squares)
+        frm, to = move & 63, (move >> 6) & 63
+        mover = sq[frm]
+        victim = sq[to]
+        gain = [SEE_VALUE[abs(victim)] if victim else SEE_VALUE[1]]  # vazio: en passant
+        if not victim and abs(mover) == 1 and (to - frm) % 8:  # en passant: tira o peão
+            sq[to - 8 if mover > 0 else to + 8] = 0
+        on_square = SEE_VALUE[abs(mover)]
+        sq[frm] = 0
+        sq[to] = mover
+        side = -1 if mover > 0 else 1
+        while True:
+            att = _least_attacker(sq, to, side)
+            if att < 0:
+                break
+            gain.append(on_square - gain[-1])
+            on_square = SEE_VALUE[abs(sq[att])]
+            sq[to] = sq[att]
+            sq[att] = 0
+            side = -side
+        for i in range(len(gain) - 1, 0, -1):
+            gain[i - 1] = -max(-gain[i - 1], gain[i])
+        return gain[0]
 
     def is_capture(self, move: int) -> bool:
         return self._board.is_capture(move)
@@ -183,3 +218,33 @@ class ChessEngineGame:
 
     def fen(self) -> str:
         return self._board.fen()
+
+
+def _least_attacker(sq: list, target: int, side: int) -> int:
+    """Casa da peça menos valiosa da cor ``side`` que ataca ``target`` (ou -1)."""
+    pawn = side
+    for s in PAWN_ATTACKS[-side][target]:
+        if sq[s] == pawn:
+            return s
+    knight = 2 * side
+    for s in KNIGHT_ATTACKS[target]:
+        if sq[s] == knight:
+            return s
+    best, best_kind = -1, 7
+    for d in range(8):
+        for s in RAYS[d][target]:
+            p = sq[s]
+            if p:
+                kind = p * side
+                if kind > 0 and kind < best_kind and (
+                    kind == 5 or (kind == 3 and d >= 4) or (kind == 4 and d < 4)
+                ):
+                    best, best_kind = s, kind
+                break
+    if best >= 0:
+        return best
+    king = 6 * side
+    for s in KING_ATTACKS[target]:
+        if sq[s] == king:
+            return s
+    return -1

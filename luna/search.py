@@ -97,6 +97,8 @@ ASPIRATION_WINDOW = 50.0  # meia largura da janela de aspiração, em centipeõe
 ASPIRATION_MIN_DEPTH = 4  # camadas mais rasas usam janela infinita
 LMR_MIN_DEPTH = 3  # profundidade restante mínima para reduzir lances tardios
 LMR_FULL_MOVES = 4  # os primeiros lances de cada nó são sempre buscados por inteiro
+DELTA_MARGIN = 200.0  # folga da poda delta na quiescência, em centipeões
+_GENE_OF = {"P": "pawn", "N": "knight", "B": "bishop", "R": "rook", "Q": "queen"}
 NULL_REDUCTION = 2  # R: quanto a busca depois do lance nulo é mais rasa (3 com depth >= 6)
 
 
@@ -164,6 +166,18 @@ class SearchConfig:
     lmr: bool = False
     # Janelas de aspiração na raiz (só com ``budget``). Desligadas até passar no confronto.
     aspiration: bool = False
+    # Busca por variação principal (PVS; Marsland e Campbell 1982, *ACM Computing Surveys*
+    # 14(4):533-551; Reinefeld 1983, NegaScout): o primeiro lance de cada nó é buscado com
+    # a janela inteira e os outros com janela nula, refeitos só se passarem de alpha.
+    # Não muda o valor minimax, só o que é buscado. Desligada até passar no confronto.
+    pvs: bool = False
+    # Mantém a tabela de transposição e a history entre os lances da mesma partida (a
+    # history é dividida por 2 a cada lance), em vez de zerá-las. Desligada até passar.
+    keep_tables: bool = False
+    # Quiescência com troca estática (SEE) e poda delta: capturas que perdem material na
+    # troca, ou que nem ganhando a peça chegam perto de alpha, não são buscadas
+    # (Heinz 1999 sobre poda na quiescência, citado de memória). Desligada até passar.
+    qs_see: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -184,6 +198,9 @@ class SearchConfig:
             "null_move",
             "lmr",
             "aspiration",
+            "pvs",
+            "keep_tables",
+            "qs_see",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -244,11 +261,13 @@ class Searcher:
         self._extend_to: Optional[float] = None
         self._unstable = False
         self._prev_iter_score: Optional[float] = None
+        self._tables_side: Optional[bool] = None  # lado da raiz das tabelas guardadas
 
     def new_game(self) -> None:
-        """Zera os créditos de extensão e o relógio (uma partida nova começa)."""
+        """Zera os créditos de extensão, o relógio e as tabelas (uma partida nova começa)."""
         self.extensions_used = 0
         self.clock = None
+        self._tt, self._history, self._tables_side = {}, {}, None
 
     def choose_move(self, state: GameState) -> Optional[Move]:
         # Ordem UCI antes da ordenação por capturas: desempates e ruído ficam iguais
@@ -257,7 +276,13 @@ class Searcher:
         if not moves:
             return None
         depth = self.config.depth_for_move(_move_number(state))
-        self._tt, self._killers, self._history = {}, {}, {}
+        if self.config.keep_tables and self._tables_side == state.white_to_move:
+            # Mesmo lado na raiz: os escores de empate guardados continuam valendo.
+            self._killers = {}
+            self._history = {k: v // 2 for k, v in self._history.items() if v > 1}
+        else:
+            self._tt, self._killers, self._history = {}, {}, {}
+        self._tables_side = state.white_to_move
         if self.config.budget is not None:
             return self._choose_budgeted(state, moves, depth)
         limit = self.config.time_limit
@@ -564,6 +589,7 @@ class Searcher:
         # alpha é buscado de novo na profundidade cheia. Nunca em xeque, nem no lance
         # que dá xeque, captura ou promove, nem nos killers e no lance da tabela.
         lmr = self.config.lmr and depth >= LMR_MIN_DEPTH and not in_check
+        pvs = self.config.pvs
         killers_here = self._killers.get(ply, ()) if lmr else ()
         for i, move in enumerate(self._ordered_heuristic(state, moves, ply, tt_move)):
             quiet = not (state.is_capture(move) or state.is_promotion(move))
@@ -578,7 +604,15 @@ class Searcher:
                 and not state.is_check()
             ):
                 reduce = 2 if (i >= 2 * LMR_FULL_MOVES and depth >= 6) else 1
-            if reduce:
+            if pvs and i > 0:
+                # Janela nula (com a redução, se houver); refaz com a janela inteira e a
+                # profundidade cheia só se o lance passou de alpha.
+                score = -self._negamax(
+                    state, depth - 1 - reduce, -alpha - 1, -alpha, ply + 1, extensions
+                )
+                if score > alpha and (reduce or score < beta):
+                    score = -self._negamax(state, depth - 1, -beta, -alpha, ply + 1, extensions)
+            elif reduce:
                 score = -self._negamax(
                     state, depth - 1 - reduce, -alpha - 1, -alpha, ply + 1, extensions
                 )
@@ -648,8 +682,22 @@ class Searcher:
             return stand_pat
         if stand_pat > alpha:
             alpha = stand_pat
-        captures = [m for m in state.legal_moves() if state.is_capture(m) or state.is_promotion(m)]
+        gen = getattr(state, "legal_captures", None)  # gerador só de capturas, se houver
+        if gen is not None:
+            captures = gen()
+        else:
+            captures = [
+                m for m in state.legal_moves() if state.is_capture(m) or state.is_promotion(m)
+            ]
+        see = getattr(state, "see", None) if self.config.qs_see else None
+        genes = self.genome.genes
         for move in self._ordered(state, captures):
+            if see is not None and not state.is_promotion(move):
+                victim = state.captured_piece(move)
+                if stand_pat + genes[_GENE_OF[victim]] + DELTA_MARGIN < alpha:
+                    continue  # poda delta: nem ganhando a peça chega a alpha
+                if see(move) < 0:
+                    continue  # a troca na casa perde material
             self._tick()
             state.push(move)
             score = -self._quiescence(state, -beta, -alpha, ply + 1, qdepth - 1)
