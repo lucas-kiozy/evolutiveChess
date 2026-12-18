@@ -679,9 +679,11 @@ const TT_MAX = 500000;
 const EXTRA_START_FRACTION = 0.25;
 const CLOCK_EVERY = 256;
 const NULL_MIN_DEPTH = 3, NULL_REDUCTION = 2;
-// Partidas oficiais (luna/promotion.py): escala 2/4/5, até 4 meios-lances além dela se sobrar tempo
+// Partidas oficiais (luna/promotion.py): escala 2/4/5 como mínimo e, desde 2026-12-18, sem teto
+// prático de profundidade (até 40 meios-lances além dela): quem para a busca é o tempo. Sem o teto
+// antigo de 4, a v6.2 fez +93 ± 27 Elo contra ela mesma (SPRT, 96 partidas). O tabuleiro acompanha a oficial.
 const OFFICIAL_SCHEDULE = [[1, 2], [10, 4], [17, 5]];
-const OFFICIAL_EXTRA_DEPTH = 4;
+const OFFICIAL_EXTRA_DEPTH = 40;
 const OFFICIAL_BUDGET = { move_time: 20, extended_time: 40, max_extensions: 5, stable_depths: 3, stable_fraction: 0.4, drop_cp: 50, unstable_from_depth: 4, safety: 0.2 };
 // Primeiro lance fixo da Luna oficial (luna/player.py, decisão do Lucas em 2026-11-27)
 const FIRST_MOVES = { white: 'e2e4', black: 'c7c6' };
