@@ -67,3 +67,11 @@ Cada par vai para `pares.jsonl` assim que termina, e θ é refeito a partir dess
 ## Depois do spsa1 (2026-12-10)
 
 Um próximo SPSA sorteia os lances aleatórios só entre os bons (`SPSAConfig.random_margin_cp = 50`, decisão G da revisão de 2026-12-10). Configurações gravadas antes disso (sem esse campo) continuam com o sorteio uniforme ao retomar. A decisão D da mesma revisão é acelerar a busca antes de qualquer segundo SPSA.
+
+## Resultado (spsa2, 2026-12-16 e 2026-12-17)
+
+Segundo SPSA, decidido pelo Lucas em 2026-12-16, com o mesmo protocolo e a base trocada para a `luna-v6.2` (`--base luna-v6.2`). Os genes fixos (`quiescence_depth`, `check_extension`, `turn_bonus`, `turn_bonus_until`) ficam com os valores da base, e os lances aleatórios são sorteados entre os que ficam até 50 cp do melhor. Rodado no PyPy, com o código do `main` em 6ab6aca, em cerca de 22 h de máquina. Os dados estão em `luna-treinos/spsa2/` na pasta compartilhada.
+
+- **Controle aos 500 atualizações:** 516/1000 contra a luna-v6.2, +11,1 ± 9,7 Elo, acima do corte de +7,5. O SPSA seguiu até o fim.
+- **Catraca** (protocolo `2026-12-10`), etapa rápida na busca do treino: 609-157-634 em 1.400 partidas, −6,2 ± 8,3 Elo (corrigido −1,3), LLR −3,01, **H0**. A candidata não foi promovida, e a etapa oficial não rodou.
+- **Leitura:** o ganho visto no controle não se manteve no θ final, como a revisão de 2026-12-10 previa (+5 a +13 Elo para um segundo SPSA). Pela regra 9, a frente de ajuste fino dos 19 pesos a partir da luna-v6.x fica encerrada, registrada como "sem gradiente útil no ritmo do treino". A próxima melhora de força deve vir da busca ou de termos novos na avaliação.

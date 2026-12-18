@@ -80,9 +80,13 @@ from luna.storage import read_jsonl
 #: continua as capturas além desse limite.
 OFFICIAL_SCHEDULE: tuple[tuple[int, int], ...] = ((1, 2), (10, 4), (17, 5))
 # Nas partidas oficiais, com limite de tempo, a busca pode passar da escala em até
-# tantos meios-lances enquanto sobra tempo (a busca com tabela de transposição chega à
-# escala bem antes dos 14 s). A escala continua sendo o mínimo de cada lance.
-OFFICIAL_EXTRA_DEPTH = 4
+# tantos meios-lances enquanto sobra tempo. A escala continua sendo o mínimo de cada lance.
+# Era 4 até 2026-12-18: na bancada (150 posições das partidas oficiais da luna-v6.2), metade
+# dos lances parava nesse teto com mediana de 3 s dos 20 s. Sem o teto, só o tempo limita:
+# a mesma luna-v6.2 venceu a busca com teto por +93 ± 27 Elo (corrigido +84) em 96
+# partidas nas condições oficiais, SPRT [0, +25] H1 (revisão de 2026-12-17, opção 1,
+# aprovada pelo Lucas; ``luna-treinos/teto-busca/``).
+OFFICIAL_EXTRA_DEPTH = 40
 #: Teto normal de tempo por lance nas partidas oficiais, em segundos (pedido do Lucas em
 #: 2026-11-27: pelo menos 30 de 35 lances em até 20 s). Até então era o limite fixo de
 #: 14 s (``luna.search.MOVE_TIME_LIMIT``), que o treino continua usando.
