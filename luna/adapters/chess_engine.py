@@ -236,8 +236,10 @@ def _least_attacker(sq: list, target: int, side: int) -> int:
             p = sq[s]
             if p:
                 kind = p * side
-                if kind > 0 and kind < best_kind and (
-                    kind == 5 or (kind == 3 and d >= 4) or (kind == 4 and d < 4)
+                if (
+                    kind > 0
+                    and kind < best_kind
+                    and (kind == 5 or (kind == 3 and d >= 4) or (kind == 4 and d < 4))
                 ):
                     best, best_kind = s, kind
                 break

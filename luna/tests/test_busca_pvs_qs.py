@@ -87,3 +87,11 @@ def test_new_options_round_trip_and_are_off_by_default():
     on = SearchConfig(pvs=True, keep_tables=True, qs_see=True)
     back = SearchConfig.from_dict(asdict(on))
     assert (back.pvs, back.keep_tables, back.qs_see) == (True, True, True)
+
+
+def test_busca_oficial_liga_o_pacote():
+    from luna.promotion import OFFICIAL_SEARCH_FLAGS, official_search
+
+    for cfg in (official_search(), official_search(depth=3), official_search(time_limit=0)):
+        for campo, valor in OFFICIAL_SEARCH_FLAGS.items():
+            assert getattr(cfg, campo) == valor

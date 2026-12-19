@@ -101,6 +101,11 @@ OFFICIAL_BUDGET = TimeBudget(move_time=OFFICIAL_MOVE_TIME)
 #: ``luna-treinos/treino_v5.py`` (decisão de 2026-11-29), que vai para o repositório no
 #: PR de treino da proposta de 2026-12-02.
 OFFICIAL_NULL_MOVE = True
+#: Pacote de busca aceito em 2026-12-18 e 19 (revisão de 2026-12-17, opções 2 e 3), medido a
+#: 3 s por lance com a mesma luna-v6.2 dos dois lados: LMR + PVS + tabelas mantidas entre lances
+#: deu +45 ± 12 Elo (SPRT [0, +10], 632 partidas) e, por cima, a quiescência só com capturas,
+#: SEE e poda delta deu +26 ± 8 Elo (1.244 partidas). Etapa oficial: luna-treinos/catraca-busca/.
+OFFICIAL_SEARCH_FLAGS = {"lmr": True, "pvs": True, "keep_tables": True, "qs_see": True}
 #: Profundidade fixa usada até 2026-10-31 (luna-v2 a luna-v4 foram medidas assim).
 OFFICIAL_DEPTH = 3
 
@@ -118,7 +123,12 @@ def official_search(
     tb = replace(budget or OFFICIAL_BUDGET, move_time=time_limit) if time_limit else None
     if depth is not None:
         return SearchConfig(
-            depth=depth, noise=0.0, time_limit=time_limit, budget=tb, null_move=OFFICIAL_NULL_MOVE
+            depth=depth,
+            noise=0.0,
+            time_limit=time_limit,
+            budget=tb,
+            null_move=OFFICIAL_NULL_MOVE,
+            **OFFICIAL_SEARCH_FLAGS,
         )
     return SearchConfig(
         depth=OFFICIAL_SCHEDULE[0][1],
@@ -128,6 +138,7 @@ def official_search(
         extra_depth=OFFICIAL_EXTRA_DEPTH if time_limit else 0,
         budget=tb,
         null_move=OFFICIAL_NULL_MOVE,
+        **OFFICIAL_SEARCH_FLAGS,
     )
 
 
