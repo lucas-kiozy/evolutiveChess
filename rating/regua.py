@@ -47,7 +47,7 @@ from typing import Iterable, Optional
 
 LEVELS = (4, 16)
 PRIOR_MEAN, PRIOR_SD = 2000.0, 700.0
-START_ELO = {4: 2150, 16: 2300}
+START_ELO = {4: 2150, 16: 2300, 128: 2800, 800: 2950}
 _K = math.log(10) / 400.0
 
 
@@ -305,6 +305,7 @@ def measure(
     min_pairs: int = 16,
     levels=LEVELS,
     book: str = "caro-kann",
+    shuffle_seed: Optional[int] = None,
 ) -> None:
     """Pares da Luna contra cada nível. O par ``k`` sai da abertura ``k`` do livro (uma
     vez cada; com mais pares que linhas, as aberturas se repetem e, com jogadores quase
@@ -321,10 +322,18 @@ def measure(
             f"{path} já tem partidas com outro livro; use outro --nome para o livro {book!r}"
         )
 
+    order = [(k, level) for k in range(pairs) for level in levels]
+    if shuffle_seed is not None:
+        # níveis intercalados em ordem aleatória (fixa pela semente), para a ordem e a
+        # hora das partidas não se confundirem com o nível; cada par fica junto
+        import random
+
+        random.Random(shuffle_seed).shuffle(order)
+
     def next_job(rows, running):
         done = {r["key"] for r in rows} | running
-        for k in range(pairs):
-            for level in levels:
+        for k, level in order:
+            if True:
                 for g in (0, 1):
                     key = f"{level}-{k}-{g}"
                     if key not in done:
@@ -374,9 +383,13 @@ def report(directory: Path, name: str) -> dict:
     out["placar_luna"] = placar
     out["pares_completos"] = {k: len(v) for k, v in pair_scores(luna).items()}
     out["calibracao_partidas"] = {
-        f"leela:{lv}": sum(r["a"] == f"leela:{lv}" for r in cal) for lv in LEVELS
+        lv: sum(r["a"] == lv for r in cal) for lv in sorted({r["a"] for r in cal})
     }
     return out
+
+
+def _levels(text: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in text.split(",") if x.strip())
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -386,6 +399,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     c.add_argument("--dir", type=Path, default=Path("rating/regua"))
     c.add_argument("--partidas", type=int, default=100, help="partidas por nível")
     c.add_argument("--paralelo", type=int, default=4)
+    c.add_argument("--niveis", default="4,16", help="nós da Leela, separados por vírgula")
     m = sub.add_parser("medir", help="a Luna contra cada nível, em pares")
     m.add_argument("--dir", type=Path, default=Path("rating/regua"))
     m.add_argument("--nome", required=True)
@@ -396,16 +410,28 @@ def main(argv: Optional[list[str]] = None) -> int:
     )
     m.add_argument("--livro", default="caro-kann", help="livro de aberturas (luna.openings.BOOKS)")
     m.add_argument("--paralelo", type=int, default=4)
+    m.add_argument("--niveis", default="4,16", help="nós da Leela, separados por vírgula")
+    m.add_argument("--embaralhar", type=int, default=None, help="semente da ordem dos pares")
+    m.add_argument("--min-pares", type=int, default=16)
     e = sub.add_parser("estimar", help="imprime a estimativa")
     e.add_argument("--dir", type=Path, default=Path("rating/regua"))
     e.add_argument("--nome", required=True)
     args = ap.parse_args(argv)
     args.dir.mkdir(parents=True, exist_ok=True)
     if args.cmd == "calibrar":
-        calibrate(args.dir, args.partidas, args.paralelo)
+        calibrate(args.dir, args.partidas, args.paralelo, levels=_levels(args.niveis))
     elif args.cmd == "medir":
         measure(
-            args.dir, args.nome, args.player, args.pares, args.paralelo, args.erro, book=args.livro
+            args.dir,
+            args.nome,
+            args.player,
+            args.pares,
+            args.paralelo,
+            args.erro if args.erro > 0 else None,
+            min_pairs=args.min_pares,
+            levels=_levels(args.niveis),
+            book=args.livro,
+            shuffle_seed=args.embaralhar,
         )
     print(
         json.dumps(report(args.dir, getattr(args, "nome", "")), ensure_ascii=False, indent=2)

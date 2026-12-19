@@ -151,3 +151,19 @@ python -m rating.regua medir --dir rating/regua --nome luna-v5-caro-kann \
 Ressalva: os níveis da Leela foram calibrados contra o Stockfish com o livro misto; com o
 livro Caro-Kann a força relativa deles pode mudar um pouco.
 
+
+### Níveis de 128 e 800 nós (2026-12-19)
+
+`--niveis` escolhe os níveis (padrão `4,16`) em `calibrar` e `medir`, e `--embaralhar SEMENTE`
+intercala os pares dos níveis em ordem aleatória fixa. Primeira medição com os quatro níveis, a
+Luna v7 (pesos da `luna-v6.2` + busca do PR #48, PyPy): **2510 ± 46** em 128 partidas (16 pares
+por nível). Níveis calibrados contra o Stockfish 16: 4 nós 2209 ± 34, 16 nós 2378 ± 34,
+128 nós 2711 ± 48 e 800 nós 2925 ± 51 (os dois novos com 40 partidas de calibração cada).
+Placar da Luna: 26-3-3, 19-5-8, 5-8-19 e 1-1-30. Dados em `luna-treinos/rating-luna-v7/` na
+pasta do projeto.
+
+```bash
+python -m rating.regua calibrar --dir DIR --partidas 40 --niveis 128,800
+python -m rating.regua medir --dir DIR --nome NOME --pares 16 --erro 0 \
+    --niveis 4,16,128,800 --embaralhar 20261219 --livro caro-kann
+```
