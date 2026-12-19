@@ -325,8 +325,14 @@ class Board:
             self._legal = self._generate_legal()
         return list(self._legal)
 
-    def _generate_legal(self):
+    def legal_captures(self):
+        """Lances legais que capturam ou promovem (para a quiescência da Luna), sem gerar os
+        lances quietos. Mesmas regras de ``legal_moves``; não guarda cache."""
+        return self._generate_legal(True)
+
+    def _generate_legal(self, captures_only=False):
         squares = self.squares
+        lim = -1 if captures_only else 0  # casa de destino: só adversária (-1) ou também vazia (0)
         us = self.turn
         them = -us
         k = self._kings[us]
@@ -366,7 +372,7 @@ class Board:
         # Rei: tira o rei do tabuleiro para que ele não "bloqueie" o raio que o ataca.
         squares[k] = EMPTY
         for t in KING_ATTACKS[k]:
-            if squares[t] * us <= 0 and not self._attacked(t, them):
+            if squares[t] * us <= lim and not self._attacked(t, them):
                 append(k | t << 6)
         squares[k] = KING * us
 
@@ -378,6 +384,7 @@ class Board:
             target = BETWEEN[k][c] | {c}
         else:
             target = None
+        if not checkers and not captures_only:
             # Roque (não pode estar em xeque, nem passar/chegar em casa atacada).
             rights = self.castling
             if us == WHITE:
@@ -409,14 +416,14 @@ class Board:
                 if pin >= 0:
                     continue
                 for t in KNIGHT_ATTACKS[s]:
-                    if squares[t] * us <= 0 and (target is None or t in target):
+                    if squares[t] * us <= lim and (target is None or t in target):
                         append(s | t << 6)
             elif p == PAWN:
                 candidates = []
                 t = s + forward
-                if not squares[t]:
+                if not squares[t] and (not captures_only or t >> 3 == promo_rank):
                     candidates.append(t)
-                    if s >> 3 == start_rank and not squares[t + forward]:
+                    if not captures_only and s >> 3 == start_rank and not squares[t + forward]:
                         candidates.append(t + forward)
                 for t in PAWN_ATTACKS[us][s]:
                     if squares[t] * us < 0:
@@ -443,7 +450,8 @@ class Board:
                         q = squares[t] * us
                         if q > 0:
                             break
-                        if (target is None or t in target) and (pin < 0 or dir_from_king[t] == pin):
+                        if (q < 0 or not captures_only) and (target is None or t in target) and (
+                                pin < 0 or dir_from_king[t] == pin):
                             append(s | t << 6)
                         if q < 0:
                             break
