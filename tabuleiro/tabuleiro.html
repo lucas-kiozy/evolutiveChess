@@ -672,24 +672,67 @@ const withDefaults = genes => ({ ...LEGACY_DEFAULTS, ...genes });
 // Busca da Luna: porte fiel de luna/search.py (main de 2026-11-29, PR #28) para o navegador.
 // Aprofundamento iterativo, tabela de transposição, killers, history, poda por lance nulo e
 // orçamento de tempo das partidas oficiais (teto de 20 s, até 5 lances por partida estendidos
-// até 40 s quando a busca está instável). LMR e janelas de aspiração ficam de fora, como no
-// jogo oficial (perderam ou empataram nos confrontos).
+// até 40 s quando a busca está instável). Desde 2026-12-19, como na oficial: LMR, PVS, tabelas
+// mantidas entre os lances da partida e quiescência com SEE e poda delta. Janelas de aspiração
+// ficam de fora, como no jogo oficial.
 const EXACT = 0, LOWER = 1, UPPER = 2;
 const TT_MAX = 500000;
 const EXTRA_START_FRACTION = 0.25;
 const CLOCK_EVERY = 256;
 const NULL_MIN_DEPTH = 3, NULL_REDUCTION = 2;
+const LMR_MIN_DEPTH = 3, LMR_FULL_MOVES = 4; // luna/search.py
+const DELTA_MARGIN = 200; // folga da poda delta na quiescência, em centipeões
+const SEE_VALUE = [0, 100, 300, 300, 500, 900, 20000]; // luna/adapters/chess_engine.py
 // Partidas oficiais (luna/promotion.py): escala 2/4/5 como mínimo e, desde 2026-12-18, sem teto
 // prático de profundidade (até 40 meios-lances além dela): quem para a busca é o tempo. Sem o teto
 // antigo de 4, a v6.2 fez +93 ± 27 Elo contra ela mesma (SPRT, 96 partidas). O tabuleiro acompanha a oficial.
 const OFFICIAL_SCHEDULE = [[1, 2], [10, 4], [17, 5]];
 const OFFICIAL_EXTRA_DEPTH = 40;
+// Pacote de busca aceito em 2026-12-18 e 19 (luna/promotion.py, OFFICIAL_SEARCH_FLAGS)
+const OFFICIAL_SEARCH_FLAGS = { lmr: true, pvs: true, keep_tables: true, qs_see: true };
 const OFFICIAL_BUDGET = { move_time: 20, extended_time: 40, max_extensions: 5, stable_depths: 3, stable_fraction: 0.4, drop_cp: 50, unstable_from_depth: 4, safety: 0.2 };
 // Primeiro lance fixo da Luna oficial (luna/player.py, decisão do Lucas em 2026-11-27)
 const FIRST_MOVES = { white: 'e2e4', black: 'c7c6' };
 const START_PLACEMENT = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
 
 class Timeout { constructor(found) { this.found = found; } }
+
+// Casa da peça menos valiosa da cor side que ataca target (ou -1), como _least_attacker do Python
+function leastAttacker(sq, target, side) {
+  for (const s of PATT[-side][target]) if (sq[s] === P * side) return s;
+  for (const s of PY_KN[target]) if (sq[s] === N * side) return s;
+  let best = -1, bestKind = 7;
+  for (let d = 0; d < 8; d++) {
+    for (const s of PY_RAYS[d][target]) {
+      const p = sq[s];
+      if (!p) continue;
+      const kind = p * side;
+      if (kind > 0 && kind < bestKind && (kind === Q || (kind === B && d >= 4) || (kind === R && d < 4))) { best = s; bestKind = kind; }
+      break;
+    }
+  }
+  if (best >= 0) return best;
+  for (const s of PY_KG[target]) if (sq[s] === K * side) return s;
+  return -1;
+}
+// Troca estática na casa de destino (SEE), em centipeões, do ponto de vista de quem joga
+function staticExchange(b, m) {
+  const sq = b.sq.slice(), frm = m.from, to = m.to, mover = sq[frm], victim = sq[to];
+  const gain = [victim ? SEE_VALUE[Math.abs(victim)] : SEE_VALUE[1]];
+  if (!victim && Math.abs(mover) === P && (to - frm) % 8) sq[mover > 0 ? to - 8 : to + 8] = 0;
+  let onSquare = SEE_VALUE[Math.abs(mover)];
+  sq[frm] = 0; sq[to] = mover;
+  let side = mover > 0 ? -1 : 1;
+  for (;;) {
+    const att = leastAttacker(sq, to, side);
+    if (att < 0) break;
+    gain.push(onSquare - gain[gain.length - 1]);
+    onSquare = SEE_VALUE[Math.abs(sq[att])];
+    sq[to] = sq[att]; sq[att] = 0; side = -side;
+  }
+  for (let i = gain.length - 1; i > 0; i--) gain[i - 1] = -Math.max(-gain[i - 1], gain[i]);
+  return gain[0];
+}
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
 const toTT = (s, ply) => s >= MATE_SCORE - MAX_PLY ? s + ply : s <= -(MATE_SCORE - MAX_PLY) ? s - ply : s;
 const fromTT = (s, ply) => s >= MATE_SCORE - MAX_PLY ? s - ply : s <= -(MATE_SCORE - MAX_PLY) ? s + ply : s;
@@ -702,10 +745,11 @@ function firstMove(b) {
 }
 
 class Searcher {
-  // cfg: depth, noise, schedule, extra_depth, budget, node_limit, null_move, heuristics
+  // cfg: depth, noise, schedule, extra_depth, budget, node_limit, null_move, heuristics, lmr, pvs, keep_tables, qs_see
   constructor(genes, cfg = {}, rand = Math.random) {
     this.g = withDefaults(genes);
-    this.cfg = { depth: 2, noise: 0, schedule: null, extra_depth: 0, budget: null, node_limit: null, null_move: false, heuristics: true, ...cfg };
+    this.cfg = { depth: 2, noise: 0, schedule: null, extra_depth: 0, budget: null, node_limit: null, null_move: false, heuristics: true, lmr: false, pvs: false, keep_tables: false, qs_see: false, ...cfg };
+    this.tablesSide = null; // lado da raiz das tabelas guardadas (keep_tables)
     this.qdepth = Math.trunc(cfg.quiescence_depth ?? this.g.quiescence_depth);
     this.contempt = cfg.contempt ?? this.g.contempt;
     this.checkExtensions = Math.trunc(this.g.check_extension);
@@ -729,7 +773,14 @@ class Searcher {
     let moves = this.rootMoves(b);
     if (!moves.length) return null;
     const depth = this.depthForMove(b.full);
-    this.tt = new Map(); this.killers = new Map(); this.history = new Map();
+    if (this.cfg.keep_tables && this.tablesSide === b.turn) {
+      // Mesmo lado na raiz: a tabela fica; killers zerados e history pela metade, como no Python
+      this.killers = new Map();
+      const h = new Map();
+      for (const [k, v] of this.history) if (v > 1) h.set(k, Math.floor(v / 2));
+      this.history = h;
+    } else { this.tt = new Map(); this.killers = new Map(); this.history = new Map(); }
+    this.tablesSide = b.turn;
     if (this.cfg.budget) return this.chooseBudgeted(b, moves, depth);
     const nodeLimit = this.cfg.node_limit;
     if (!nodeLimit) { const [m, real] = this.root(b, moves, depth); this.lastScore = real; return m; }
@@ -878,10 +929,25 @@ class Searcher {
     }
     const alpha0 = alpha; let bestMove = null;
     const white = b.turn === 1;
+    // LMR (Heinz 2000) e PVS, como no Python: lances quietos tardios mais rasos com janela nula
+    const lmr = this.cfg.lmr && depth >= LMR_MIN_DEPTH && !inCheck, pvs = this.cfg.pvs;
+    const killersHere = lmr ? (this.killers.get(ply) || []) : [];
+    let i = -1;
     for (const m of this.orderedHeuristic(b, moves, ply, ttMove)) {
+      i++;
       const quiet = !(b.isCapture(m) || m.promo);
       b.push(m);
-      const s = -this.negamax(b, depth - 1, -beta, -alpha, ply + 1, extensions, true);
+      let reduce = 0;
+      if (lmr && quiet && i >= LMR_FULL_MOVES && m.uci !== ttMove && !killersHere.includes(m.uci) && !b.inCheck())
+        reduce = i >= 2 * LMR_FULL_MOVES && depth >= 6 ? 2 : 1;
+      let s;
+      if (pvs && i > 0) {
+        s = -this.negamax(b, depth - 1 - reduce, -alpha - 1, -alpha, ply + 1, extensions, true);
+        if (s > alpha && (reduce || s < beta)) s = -this.negamax(b, depth - 1, -beta, -alpha, ply + 1, extensions, true);
+      } else if (reduce) {
+        s = -this.negamax(b, depth - 1 - reduce, -alpha - 1, -alpha, ply + 1, extensions, true);
+        if (s > alpha) s = -this.negamax(b, depth - 1, -beta, -alpha, ply + 1, extensions, true);
+      } else s = -this.negamax(b, depth - 1, -beta, -alpha, ply + 1, extensions, true);
       b.pop();
       if (s >= beta) {
         if (quiet) {
@@ -927,7 +993,12 @@ class Searcher {
     if (q <= 0 || stand >= beta) return stand;
     if (stand > alpha) alpha = stand;
     const caps = b.legalMoves().filter(m => b.isCapture(m) || m.promo);
+    const see = this.cfg.qs_see;
     for (const m of this.ordered(b, caps)) {
+      if (see && !m.promo) {
+        if (stand + this.g[PIECE_GENE[b.capturedPiece(m)]] + DELTA_MARGIN < alpha) continue; // poda delta
+        if (staticExchange(b, m) < 0) continue; // a troca na casa perde material
+      }
       this.tick();
       b.push(m); const s = -this.quiescence(b, -beta, -alpha, ply + 1, q - 1); b.pop();
       if (s >= beta) return s;
@@ -959,7 +1030,7 @@ class Searcher {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { evaluate, Searcher, withDefaults, firstMove, OFFICIAL_SCHEDULE, OFFICIAL_EXTRA_DEPTH, OFFICIAL_BUDGET };
+if (typeof module !== 'undefined') module.exports = { evaluate, Searcher, withDefaults, firstMove, staticExchange, OFFICIAL_SCHEDULE, OFFICIAL_EXTRA_DEPTH, OFFICIAL_BUDGET, OFFICIAL_SEARCH_FLAGS };
 
 </script>
 <script>
@@ -1165,7 +1236,7 @@ const POINTS = { win: 5, resignBonus: 1, draw: 2, loss: -1 };
 // Mesmo critério de rating/resign.py (PR #14, padrão do lichess-bot): avaliação da raiz <= -1000 cp
 // (ou mate contra ela) em 3 lances seguidos dela, checada depois de escolher o lance e antes de jogá-lo
 const RESIGN_SCORE = -1000, RESIGN_MOVES = 3;
-const play = { b: new Board(), side: 1, sel: -1, thinking: false, sans: [], over: null, token: 0, low: 0, wait: 0, timer: null, armed: null };
+const play = { b: new Board(), game: 1, side: 1, sel: -1, thinking: false, sans: [], over: null, token: 0, low: 0, wait: 0, timer: null, armed: null };
 let tally = { w: 0, d: 0, l: 0, pts: 0 };
 try { tally = JSON.parse(localStorage.getItem('luna-placar')) || tally; } catch (e) {}
 
@@ -1292,12 +1363,12 @@ const lunaDepth = () => ($('selDepth').value === 'sched' ? 'oficial' : +$('selDe
 // Configuração da busca: 'oficial' = a das partidas oficiais (orçamento de tempo, escala 2/4/5 + até 4,
 // lance nulo); um número = profundidade fixa, com o mesmo aprofundamento iterativo e lance nulo.
 function lunaConfig(depth, extensionsUsed) {
-  if (depth === 'oficial') return { schedule: OFFICIAL_SCHEDULE, extra_depth: OFFICIAL_EXTRA_DEPTH, budget: OFFICIAL_BUDGET, null_move: true, noise: 0, extensions_used: extensionsUsed || 0 };
-  return { depth, node_limit: 1e15, null_move: true, noise: 0 };
+  if (depth === 'oficial') return { schedule: OFFICIAL_SCHEDULE, extra_depth: OFFICIAL_EXTRA_DEPTH, budget: OFFICIAL_BUDGET, null_move: true, noise: 0, extensions_used: extensionsUsed || 0, ...OFFICIAL_SEARCH_FLAGS };
+  return { depth, node_limit: 1e15, null_move: true, noise: 0, ...OFFICIAL_SEARCH_FLAGS };
 }
 // Busca da Luna fora da tela principal (Web Worker), para a página não travar nas profundidades 4 e 5.
 // Sem Worker disponível, calcula na própria página.
-function lunaTask({ kind, fen, moves, depth, genes, ext }) {
+function lunaTask({ kind, fen, moves, depth, genes, ext, game }) {
   const b = new Board(fen);
   for (const u of moves) b.push(b.legalMoves().find(m => m.uci === u));
   if (kind === 'line') return lunaLine(b, depth, genes);
@@ -1305,24 +1376,36 @@ function lunaTask({ kind, fen, moves, depth, genes, ext }) {
   // Primeiro lance fixo da Luna oficial: 1.e4 de brancas e 1...c6 de pretas
   const fixed = firstMove(b);
   if (fixed && b.legalMoves().some(m => m.uci === fixed)) return { uci: fixed, score: 0, ms: 0, info: { book: true }, ext: ext || 0 };
-  const s = new Searcher(genes, lunaConfig(depth, ext)), m = s.chooseMove(b);
-  return { uci: m ? m.uci : null, score: s.lastScore, ms: Date.now() - t0, info: s.lastInfo, nodes: s.nodes, ext: s.extensionsUsed };
+  // Tabelas mantidas entre os lances da mesma partida (keep_tables): o Worker da partida guarda a busca
+  const cacheKey = game ? game + '|' + depth + '|' + JSON.stringify(genes) : null;
+  const cache = (globalThis.lunaSearchCache = globalThis.lunaSearchCache || {});
+  let s = cacheKey && cache.key === cacheKey ? cache.searcher : null;
+  if (s) s.extensionsUsed = ext || 0;
+  else { s = new Searcher(genes, lunaConfig(depth, ext)); if (cacheKey) { cache.key = cacheKey; cache.searcher = s; } }
+  const nodes0 = s.nodes, m = s.chooseMove(b);
+  return { uci: m ? m.uci : null, score: s.lastScore, ms: Date.now() - t0, info: s.lastInfo, nodes: s.nodes - nodes0, ext: s.extensionsUsed };
 }
 function makeWorker() {
   const src = $('srcEngine').textContent + '\n' + $('srcLuna').textContent + '\n' + lunaConfig.toString() + '\n' + lunaLine.toString() + '\n' + lunaTask.toString() +
     '\nonmessage = e => postMessage({ job: e.data.job, ...lunaTask(e.data) });\n';
   return new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
 }
+// Os lances da partida usam um Worker que fica vivo entre eles, para a Luna manter as tabelas da
+// busca de um lance para o outro, como na oficial; cancelar (desfazer, nova partida) o descarta.
+let gameWorker = null;
 function runLuna(msg, done) {
   let w = null, dead = false;
+  const keep = msg.kind === 'move' && msg.game;
   const local = () => setTimeout(() => { if (!dead) done({ job: msg.job, ...lunaTask(msg) }); }, 30);
+  const drop = () => { if (w) w.terminate(); if (gameWorker === w) gameWorker = null; w = null; };
   try {
-    w = makeWorker();
-    w.onmessage = e => { w.terminate(); w = null; if (!dead) done(e.data); };
-    w.onerror = ev => { if (ev.preventDefault) ev.preventDefault(); if (w) w.terminate(); w = null; if (!dead) local(); };
+    w = keep && gameWorker ? gameWorker : makeWorker();
+    if (keep) gameWorker = w;
+    w.onmessage = e => { if (!keep) drop(); w = null; if (!dead) done(e.data); };
+    w.onerror = ev => { if (ev.preventDefault) ev.preventDefault(); drop(); if (!dead) local(); };
     w.postMessage(msg);
-  } catch (err) { w = null; local(); }
-  return () => { dead = true; if (w) { w.terminate(); w = null; } };
+  } catch (err) { drop(); local(); }
+  return () => { dead = true; drop(); };
 }
 function cancelLuna() {
   if (play.cancel) { play.cancel(); play.cancel = null; }
@@ -1364,7 +1447,7 @@ function maybeLuna() {
   };
   play.timer = setInterval(tick, 250);
   // Como a Luna oficial joga as partidas que contam: sem ruído; quiescência, contempt e extensão em xeque vêm dos genes
-  play.cancel = runLuna({ kind: 'move', fen: START_FEN, moves: b.stack.map(u => u.m.uci), depth, genes: DATA.best.genes, ext: play.ext || 0, job: token }, r => {
+  play.cancel = runLuna({ kind: 'move', fen: START_FEN, moves: b.stack.map(u => u.m.uci), depth, genes: DATA.best.genes, ext: play.ext || 0, game: play.game, job: token }, r => {
     if (token !== play.token) return;
     play.cancel = null; res = r; play.ext = r.ext || 0;
     if (play.lowAt !== b.ply) { play.lowAt = b.ply; play.low = r.score <= RESIGN_SCORE ? play.low + 1 : 0; }
@@ -1400,7 +1483,7 @@ $('bResign').onclick = () => {
 };
 function newGame() {
   cancelLuna(); disarm();
-  play.b = new Board(); play.sans = []; play.sel = -1; play.over = null; play.low = 0; play.lowAt = -1; play.ext = 0; $('lunaTime').textContent = ''; play.side = +$('selSide').value;
+  play.game = (play.game || 0) + 1; play.b = new Board(); play.sans = []; play.sel = -1; play.over = null; play.low = 0; play.lowAt = -1; play.ext = 0; $('lunaTime').textContent = ''; play.side = +$('selSide').value;
   if (play.side === -1 && !flipped) flipped = true;
   if (play.side === 1 && flipped) flipped = false;
   renderPlay(); maybeLuna();
