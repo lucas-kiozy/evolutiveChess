@@ -119,7 +119,7 @@ def test_resignation_can_be_turned_off():
 
 
 def test_player_sees_forced_draw():
-    player = LunaPlayer(Genome.reference(), depth=1, backend="python-chess")
+    player = LunaPlayer(Genome.reference(), depth=1)
     assert not player.sees_forced_draw()  # nada jogado ainda
     player.choose_move(FIFTY, ["a1b1", "a1a2"])
     assert player.sees_forced_draw()

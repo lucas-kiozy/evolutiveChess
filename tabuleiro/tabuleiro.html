@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="pt-BR"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Tabuleiro da Luna</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -224,7 +224,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
           <button id="bUndo">Voltar lance</button>
           <button id="bResign" class="danger">Desistir</button>
         </div>
-        <div class="status" id="playStatus"></div>
+        <div class="status" id="playStatus" aria-live="polite"></div>
         <p class="note" id="lunaTime"></p>
         <div class="moves" id="playMoves"></div>
         <div class="score" id="scoreBox"></div>
@@ -266,7 +266,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
           <div id="valBox"></div>
         </div>
         <div id="anaBox" class="pane" style="padding:0" hidden>
-          <div class="status" id="studyStatus"></div>
+          <div class="status" id="studyStatus" aria-live="polite"></div>
           <div class="moves" id="studyMoves"></div>
           <div class="row">
             <button id="sUndo">Voltar lance</button>
@@ -1760,7 +1760,7 @@ loadSetup(START_FEN);
   let h = '<tr><th>Gene</th><th style="text-align:right">Valor</th></tr>';
   for (const k in B.genes) h += `<tr><td>${NAMES[k] || k}</td><td class="num">${B.genes[k].toFixed(2)}</td></tr>`;
   $('genes').innerHTML = h;
-  $('lunaInfo').textContent = `Você joga contra a ${lunaName()}, a Luna oficial, com a avaliação e a busca do Python portadas para o navegador e conferidas contra o código original (mesmos lances, escores e número de posições em 75 posições de teste). A busca é a das partidas oficiais: aprofundamento iterativo com tabela de transposição, lances killer, history, poda por lance nulo, quiescência e extensão em xeque. Ela pensa até 20 s por lance, para antes quando o lance está claro e pode ir até 40 s em até 5 lances por partida, quando a busca está instável. O primeiro lance é sempre 1.e4 de brancas e 1...c6 de pretas. O navegador costuma calcular mais rápido que o Python, então nos mesmos 20 s ela pode ir um pouco mais fundo do que nas partidas oficiais.`;
+  $('lunaInfo').textContent = `Você joga contra a ${lunaName()}, a Luna oficial, com a avaliação e a busca do Python portadas para o navegador e conferidas contra o código original (mesmos lances, escores e número de posições nas 40 posições de teste). A busca é a das partidas oficiais da luna-v7: aprofundamento iterativo com tabela de transposição e history mantidas entre os lances, lances killer, PVS, LMR, poda por lance nulo, quiescência só com capturas e troca estática (SEE), e extensão em xeque. Ela pensa até 20 s por lance, para antes quando o lance está claro e pode ir até 40 s em até 5 lances por partida, quando a busca está instável. O primeiro lance é sempre 1.e4 de brancas e 1...c6 de pretas. A força depende do aparelho, porque o limite é de tempo: num computador, o navegador calcula perto do PyPy das partidas oficiais; num celular, bem menos, e ela joga mais fraco.`;
 })();
 
 // ---------- início: aba Estudo, com a sugestão da Luna ligada ----------

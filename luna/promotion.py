@@ -96,16 +96,26 @@ OFFICIAL_MOVE_TIME = 20.0
 OFFICIAL_BUDGET = TimeBudget(move_time=OFFICIAL_MOVE_TIME)
 #: Poda por lance nulo nas partidas oficiais. Ligada em 2026-11-29 depois de vencer a
 #: busca sem ela, com a luna-v5 e o orçamento de tempo dos dois lados: 32-14-18 em 64
-#: partidas pareadas, +77 Elo (IC 95%: +11 a +149). Ainda não passou pela catraca. O
-#: ``TRAINING_SEARCH`` padrão continua sem ela; o treino-v5 a ligou pelo script externo
-#: ``luna-treinos/treino_v5.py`` (decisão de 2026-11-29), que vai para o repositório no
-#: PR de treino da proposta de 2026-12-02.
+#: partidas pareadas, +77 Elo (IC 95%: +11 a +149). Confirmada depois na SPRT de não
+#: inferioridade nas condições oficiais (H1, ``luna-treinos/desafios/lance-nulo/``). O
+#: ``TRAINING_SEARCH_V5`` (catraca rápida, SPSA e DFE) também a usa.
 OFFICIAL_NULL_MOVE = True
 #: Pacote de busca aceito em 2026-12-18 e 19 (revisão de 2026-12-17, opções 2 e 3), medido a
 #: 3 s por lance com a mesma luna-v6.2 dos dois lados: LMR + PVS + tabelas mantidas entre lances
 #: deu +45 ± 12 Elo (SPRT [0, +10], 632 partidas) e, por cima, a quiescência só com capturas,
 #: SEE e poda delta deu +26 ± 8 Elo (1.244 partidas). Etapa oficial: luna-treinos/catraca-busca/.
 OFFICIAL_SEARCH_FLAGS = {"lmr": True, "pvs": True, "keep_tables": True, "qs_see": True}
+#: Opções da busca oficial de uma versão salva sem o campo ``busca_oficial`` (todas até a
+#: luna-v6.2): lance nulo ligado, sem LMR, PVS, tabelas mantidas nem SEE. É a busca da
+#: luna-v6.2 oficial de 2026-12-18 (sem teto), a mesma contra a qual a luna-v7 foi aprovada.
+#: Até a revisão de 2026-12-21 (S4.4), qualquer versão carregada jogava com a busca da v7.
+LEGACY_OFFICIAL_FLAGS = {
+    "null_move": True,
+    "lmr": False,
+    "pvs": False,
+    "keep_tables": False,
+    "qs_see": False,
+}
 #: Profundidade fixa usada até 2026-10-31 (luna-v2 a luna-v4 foram medidas assim).
 OFFICIAL_DEPTH = 3
 
@@ -114,22 +124,20 @@ def official_search(
     depth: Optional[int] = None,
     time_limit: Optional[float] = OFFICIAL_MOVE_TIME,
     budget: Optional[TimeBudget] = None,
+    flags: Optional[dict] = None,
 ) -> SearchConfig:
     """Busca das partidas oficiais: a escala por lance, ou ``depth`` fixo se dado.
 
     Com ``time_limit`` (teto normal, em segundos) a busca usa o orçamento de tempo
-    ``budget`` (padrão ``OFFICIAL_BUDGET``) com esse teto. None ou 0 = sem limite."""
+    ``budget`` (padrão ``OFFICIAL_BUDGET``) com esse teto. None ou 0 = sem limite.
+    ``flags`` são as opções da busca (``null_move``, ``lmr``, ``pvs``, ``keep_tables``,
+    ``qs_see``), em geral o ``busca_oficial`` da versão (``LunaVersion.official_flags``);
+    None = as da busca oficial atual."""
     time_limit = time_limit or None
     tb = replace(budget or OFFICIAL_BUDGET, move_time=time_limit) if time_limit else None
+    opts = {"null_move": OFFICIAL_NULL_MOVE, **OFFICIAL_SEARCH_FLAGS, **(flags or {})}
     if depth is not None:
-        return SearchConfig(
-            depth=depth,
-            noise=0.0,
-            time_limit=time_limit,
-            budget=tb,
-            null_move=OFFICIAL_NULL_MOVE,
-            **OFFICIAL_SEARCH_FLAGS,
-        )
+        return SearchConfig(depth=depth, noise=0.0, time_limit=time_limit, budget=tb, **opts)
     return SearchConfig(
         depth=OFFICIAL_SCHEDULE[0][1],
         noise=0.0,
@@ -137,8 +145,7 @@ def official_search(
         time_limit=time_limit,
         extra_depth=OFFICIAL_EXTRA_DEPTH if time_limit else 0,
         budget=tb,
-        null_move=OFFICIAL_NULL_MOVE,
-        **OFFICIAL_SEARCH_FLAGS,
+        **opts,
     )
 
 
@@ -255,7 +262,38 @@ class PromotionConfig:
             "busca_oficial": asdict(white_cand.black_search or white_cand.search),
             "livro_hash": book_hash(self.book),
             "code_trees": code_trees(),
+            "ambiente": run_environment(),
         }
+
+
+def run_environment() -> dict:
+    """Commit completo, interpretador e versão do python-chess, gravados em cada resultado
+    para o experimento poder ser refeito (S4.7 da revisão de 2026-12-21)."""
+    import platform
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    try:
+        commit = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        commit = None
+    try:
+        import chess
+
+        chess_version = chess.__version__
+    except ImportError:
+        chess_version = None
+    return {
+        "commit": commit,
+        "python": f"{platform.python_implementation()} {platform.python_version()}",
+        "chess": chess_version,
+    }
 
 
 def llr(pair_scores: list[float], elo0: float, elo1: float) -> float:
@@ -647,7 +685,9 @@ def run_ratchet(
 
 def parse_search(spec: str) -> dict:
     """Busca dada na linha de comando: ``treino`` (a do treino-v5), ``oficial``,
-    ``tempo:S`` (a oficial com teto de S segundos por lance) ou o caminho de um
+    ``tempo:S`` (a oficial com teto de S segundos por lance), ``nos:N`` (a oficial sem
+    relógio, com N nós por lance, sem teto de profundidade e usando o orçamento inteiro:
+    ``node_start_fraction`` 1,0; S2.6/S4.6 da revisão de 2026-12-21) ou o caminho de um
     ``config.json`` de treino (usa ``match.search``) ou de um ``SearchConfig`` em JSON.
     Depois de vírgulas vêm campos trocados, em JSON: ``oficial,null_move=false``."""
     from luna.evolution import TRAINING_SEARCH_V5
@@ -662,6 +702,11 @@ def parse_search(spec: str) -> dict:
         limit = float(base.split(":", 1)[1])
         budget = replace(OFFICIAL_BUDGET, extended_time=2 * limit)
         search = official_search(time_limit=limit, budget=budget)
+    elif base.startswith("nos:"):
+        search = official_search(time_limit=None)
+        search.node_limit = int(base.split(":", 1)[1])
+        search.extra_depth = OFFICIAL_EXTRA_DEPTH
+        search.node_start_fraction = 1.0
     else:
         data = json.loads(Path(base).read_text(encoding="utf-8"))
         search = SearchConfig.from_dict(data.get("match", {}).get("search", data))

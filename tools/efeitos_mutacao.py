@@ -228,7 +228,9 @@ def main(argv: list[str] | None = None) -> None:
     )
     ap.add_argument("--mutantes", type=int, default=24)
     ap.add_argument("--pares", type=int, default=150)
-    ap.add_argument("--busca", default="treino", help="treino, oficial, tempo:S ou config.json")
+    ap.add_argument(
+        "--busca", default="treino", help="treino, oficial, tempo:S, nos:N ou config.json"
+    )
     ap.add_argument("--livro", default="caro-kann")
     ap.add_argument("--seed", default="dfe-2026-12-02")
     ap.add_argument("--taxa", type=float, default=0.2, help="taxa de mutação por gene")

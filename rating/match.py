@@ -38,6 +38,46 @@ class MatchResult:
         return 1.0 if white_won == (color == chess.WHITE) else 0.0
 
 
+#: Escores acima disto são mate (``luna.evaluation.MATE_SCORE`` menos o maior meio-lance).
+_MATE_FROM = 100_000 - 1_000
+
+
+def analysis_comment(analysis: Optional[dict], white_moved: bool) -> str:
+    """Comentário PGN com o que o jogador viu no lance, na convenção do Lichess e do
+    ChessBase: ``[%eval +0.35]`` (peões, do ponto de vista das brancas) ou ``[%eval #3]``,
+    ``[%depth 9]``, ``[%nodes 123456]`` e ``[%emt 0:00:06.2]``. Vazio sem análise."""
+    if not analysis:
+        return ""
+    parts = []
+    score = analysis.get("score")
+    if score is not None:
+        white = score if white_moved else -score
+        if abs(white) >= _MATE_FROM:
+            plies = 100_000 - abs(white)
+            moves = max(1, (int(plies) + 1) // 2)
+            parts.append(f"[%eval #{'' if white > 0 else '-'}{moves}]")
+        else:
+            parts.append(f"[%eval {white / 100:+.2f}]")
+    if analysis.get("depth"):
+        parts.append(f"[%depth {int(analysis['depth'])}]")
+    if analysis.get("nodes"):
+        parts.append(f"[%nodes {int(analysis['nodes'])}]")
+    seconds = analysis.get("seconds")
+    if seconds is not None:
+        m, sec = divmod(float(seconds), 60)
+        h, m = divmod(int(m), 60)
+        parts.append(f"[%emt {h}:{m:02d}:{sec:04.1f}]")
+    return " ".join(parts)
+
+
+def _set_comment(node, text: str) -> None:
+    """Comentário de um lance, no python-chess 1.x (``comment``) e 2.x (``comments``)."""
+    if hasattr(type(node), "comments"):
+        node.comments = [text]
+    else:
+        node.comment = text
+
+
 def _notify_new_game(player: MovePlayer, color: chess.Color) -> None:
     hook = getattr(player, "new_game", None)
     if callable(hook):
@@ -62,6 +102,7 @@ def play_game(
     checks = {chess.WHITE: 0, chess.BLACK: 0}
     result: Optional[str] = None
     termination = ""
+    comments: list[str] = []
 
     while True:
         outcome = board.outcome(claim_draw=True)
@@ -86,10 +127,16 @@ def play_game(
             termination = "illegal_move"
             break
         board.push(move)
+        comments.append(analysis_comment(getattr(player, "last_analysis", None), mover))
         if board.is_check():
             checks[mover] += 1
 
     game = chess.pgn.Game.from_board(board)
+    node = game
+    for comment in comments:
+        node = node.variations[0]
+        if comment:
+            _set_comment(node, comment)
     for key, value in (headers or {}).items():
         game.headers[key] = value
     game.headers["Result"] = result
