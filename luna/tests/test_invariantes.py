@@ -202,3 +202,31 @@ def test_time_parity_joga_um_lance_legal_no_orcamento_de_tempo():
     move = searcher.choose_move(state)
     assert move in state.legal_moves()
     assert state.fen() == FENS[0]
+
+
+def test_tabela_fixa_guarda_le_e_substitui():
+    from luna.search import FixedTT
+
+    tt = FixedTT(bits=4)
+    tt.store(5, 3, 1.0, 0, "a")
+    assert tt.get(5) == (3, 1.0, 0, "a")
+    tt.store(5, 2, 9.0, 0, "b")  # mais rasa na mesma busca: mantém a funda
+    assert tt.get(5) == (3, 1.0, 0, "a")
+    tt.store(5 + 16, 1, 2.0, 0, None)  # mesmo índice, outra chave: vai para a 2ª vaga
+    assert tt.get(5) == (3, 1.0, 0, "a") and tt.get(21) == (1, 2.0, 0, None)
+    tt.new_search()  # keep_tables: as entradas continuam valendo
+    assert tt.get(5) == (3, 1.0, 0, "a")
+    tt.store(5, 1, 4.0, 0, None)  # busca nova: substitui e herda o lance
+    assert tt.get(5) == (1, 4.0, 0, "a")
+    tt.clear()
+    assert tt.get(5) is None and tt.get(21) is None
+
+
+def test_tabela_fixa_na_busca_oficial():
+    flags = dict(null_move=True, lmr=True, pvs=True, qs_see=True, keep_tables=True)
+    searcher = Searcher(GENOME, SearchConfig(depth=3, tt_fixed=True, **flags))
+    for fen in FENS[:10]:
+        state = new_game("chess_engine", fen)
+        move = searcher.choose_move(state)
+        assert state.fen() == fen
+        assert move in state.legal_moves()

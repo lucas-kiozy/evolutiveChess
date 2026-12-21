@@ -108,6 +108,70 @@ class _Timeout(Exception):
     pass
 
 
+class FixedTT:
+    """Tabela de transposição de tamanho fixo (S3.5 da revisão de 2026-12-21).
+
+    ``2**bits`` índices (``key & mask``), cada um com duas vagas: a primeira prefere a
+    entrada mais funda e a segunda sempre aceita a nova (esquema de dois níveis de
+    Breuker, Uiterwijk e van den Herik 1994, *ICCA Journal* 17(4):183-193). Cada entrada
+    guarda a chave inteira (sem colisão de índice) e a geração da busca em que foi
+    gravada: na primeira vaga, uma entrada de um lance anterior cede o lugar a qualquer
+    profundidade. ``clear`` invalida tudo sem realocar (sobe o piso de geração); com
+    ``keep_tables``, ``new_search`` só avança a geração, e as entradas antigas continuam
+    valendo até serem substituídas. Mesma interface do ``dict`` na leitura: ``get(key)``
+    devolve ``(profundidade, escore, flag, lance)`` ou None."""
+
+    __slots__ = ("mask", "keys", "data", "gens", "gen", "valid_from")
+
+    def __init__(self, bits: int = 20):
+        n = 1 << bits
+        self.mask = n - 1
+        self.keys = [-1] * (2 * n)  # chaves Zobrist têm 63 bits: nunca -1
+        self.data: list = [None] * (2 * n)
+        self.gens = [0] * (2 * n)
+        self.gen = 1
+        self.valid_from = 1
+
+    def clear(self) -> None:
+        self.gen += 1
+        self.valid_from = self.gen
+
+    def new_search(self) -> None:
+        self.gen += 1
+
+    def get(self, key):
+        i = (key & self.mask) << 1
+        keys = self.keys
+        if keys[i] == key and self.gens[i] >= self.valid_from:
+            return self.data[i]
+        i += 1
+        if keys[i] == key and self.gens[i] >= self.valid_from:
+            return self.data[i]
+        return None
+
+    def store(self, key, depth: int, score: float, flag: int, move) -> None:
+        i = (key & self.mask) << 1
+        keys, data, gens, gen = self.keys, self.data, self.gens, self.gen
+        valid = self.valid_from
+        for j in (i, i + 1):
+            if keys[j] == key and gens[j] >= valid:  # mesma posição: atualiza no lugar
+                old = data[j]
+                if old[0] > depth and gens[j] == gen:
+                    return  # mantém a entrada mais funda desta busca
+                if move is None:
+                    move = old[3]
+                data[j], gens[j] = (depth, score, flag, move), gen
+                return
+        old = data[i]
+        if keys[i] == -1 or gens[i] != gen or gens[i] < valid or old[0] <= depth:
+            if keys[i] != -1 and gens[i] >= valid and gens[i] == gen:
+                # a entrada desbancada da vaga funda desce para a vaga "sempre"
+                keys[i + 1], data[i + 1], gens[i + 1] = keys[i], old, gens[i]
+            keys[i], data[i], gens[i] = key, (depth, score, flag, move), gen
+        else:
+            keys[i + 1], data[i + 1], gens[i + 1] = key, (depth, score, flag, move), gen
+
+
 @dataclass
 class TimeBudget:
     """Gestão de tempo por partida (pedido do Lucas em 2026-11-27); ver o topo do módulo."""
@@ -207,6 +271,11 @@ class SearchConfig:
     # o erro típico da previsão cai de 2,63x para 2,30x (a razão de mesma paridade dá
     # 2,39x). Desligada até passar na SPRT.
     time_parity: bool = False
+    # Tabela de transposição de tamanho fixo (S3.5 da revisão de 2026-12-21), em vez do
+    # ``dict`` que é esvaziado inteiro ao chegar a ``_TT_MAX`` entradas (com
+    # ``keep_tables``, a cada 2 ou 3 lances, às vezes no meio de uma busca). Ver
+    # ``FixedTT``. Desligada até passar na SPRT.
+    tt_fixed: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -235,6 +304,7 @@ class SearchConfig:
             "qs_checks",
             "order_see",
             "time_parity",
+            "tt_fixed",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -285,7 +355,7 @@ class Searcher:
         self.check_extensions = int(g["check_extension"])
         self._deadline: Optional[float] = None
         self._node_cap: Optional[int] = None  # nós absolutos em que o lance acaba
-        self._tt: dict = {}
+        self._tt = FixedTT() if config.tt_fixed else {}
         # Cache da avaliação estática (S3.3 da revisão de 2026-12-21): a avaliação é função
         # da posição (chave Zobrist, com vez, roques e en passant) e, por causa do
         # ``turn_bonus``, de o número do lance já ter passado de ``turn_bonus_until``. Por
@@ -307,7 +377,14 @@ class Searcher:
         """Zera os créditos de extensão, o relógio e as tabelas (uma partida nova começa)."""
         self.extensions_used = 0
         self.clock = None
-        self._tt, self._history, self._tables_side = {}, {}, None
+        self._history, self._tables_side = {}, None
+        self._clear_tt()
+
+    def _clear_tt(self) -> None:
+        if isinstance(self._tt, FixedTT):
+            self._tt.clear()
+        else:
+            self._tt = {}
 
     def choose_move(self, state: GameState) -> Optional[Move]:
         # Ordem UCI antes da ordenação por capturas: desempates e ruído ficam iguais
@@ -320,8 +397,11 @@ class Searcher:
             # Mesmo lado na raiz: os escores de empate guardados continuam valendo.
             self._killers = {}
             self._history = {k: v // 2 for k, v in self._history.items() if v > 1}
+            if isinstance(self._tt, FixedTT):
+                self._tt.new_search()
         else:
-            self._tt, self._killers, self._history = {}, {}, {}
+            self._killers, self._history = {}, {}
+            self._clear_tt()
         self._tables_side = state.white_to_move
         if self.config.budget is not None:
             return self._choose_budgeted(state, moves, depth)
@@ -693,6 +773,9 @@ class Searcher:
         return alpha
 
     def _store(self, key, depth: int, score: float, flag: int, move, ply: int) -> None:
+        if type(self._tt) is FixedTT:
+            self._tt.store(key, depth, _to_tt(score, ply), flag, move)
+            return
         if len(self._tt) >= _TT_MAX:
             self._tt.clear()
         old = self._tt.get(key)
