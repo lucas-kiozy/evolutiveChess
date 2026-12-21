@@ -193,6 +193,11 @@ class SearchConfig:
     # Lances quietos que dão xeque no primeiro meio-lance da quiescência (S2.1b). Só com
     # ``qs_evasions``, senão o xeque seria avaliado parado. Desligada até passar na SPRT.
     qs_checks: bool = False
+    # SEE na ordenação da busca principal (fase 3 da revisão de 2026-12-21): capturas que
+    # perdem material na troca estática saem do grupo das capturas e vão para depois dos
+    # killers, e com ``lmr`` podem ser reduzidas como os lances quietos tardios. Precisa de
+    # um backend com ``see()``. Desligada até passar na SPRT.
+    order_see: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -219,6 +224,7 @@ class SearchConfig:
             "qs_see",
             "qs_evasions",
             "qs_checks",
+            "order_see",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -627,13 +633,15 @@ class Searcher:
         lmr = self.config.lmr and depth >= LMR_MIN_DEPTH and not in_check
         pvs = self.config.pvs
         killers_here = self._killers.get(ply, ()) if lmr else ()
-        for i, move in enumerate(self._ordered_heuristic(state, moves, ply, tt_move)):
+        bad_captures: set = set()
+        ordered = self._ordered_heuristic(state, moves, ply, tt_move, bad_captures)
+        for i, move in enumerate(ordered):
             quiet = not (state.is_capture(move) or state.is_promotion(move))
             state.push(move)
             reduce = 0
             if (
                 lmr
-                and quiet
+                and (quiet or move in bad_captures)
                 and i >= LMR_FULL_MOVES
                 and move != tt_move
                 and move not in killers_here
@@ -682,12 +690,22 @@ class Searcher:
             move = old[3]
         self._tt[key] = (depth, _to_tt(score, ply), flag, move)
 
-    def _ordered_heuristic(self, state: GameState, moves: list[Move], ply: int, tt_move) -> list:
+    def _ordered_heuristic(
+        self, state: GameState, moves: list[Move], ply: int, tt_move, bad_captures=None
+    ) -> list:
         """Lance da tabela primeiro, depois capturas e promoções (MVV-LVA), killers e
-        os lances quietos pela history."""
+        os lances quietos pela history. Com ``order_see``, as capturas que perdem na troca
+        estática vão para depois dos killers e entram em ``bad_captures``."""
         killers = self._killers.get(ply, ())
         history = self._history
         white = state.white_to_move
+        see = None
+        if self.config.order_see:
+            see = getattr(state, "see", None)
+            if see is None:
+                raise RuntimeError(
+                    "order_see=True, mas o backend não tem see() (use o backend chess_engine)"
+                )
 
         def key(move: Move) -> float:
             if move == tt_move:
@@ -695,6 +713,11 @@ class Searcher:
             victim = state.captured_piece(move)
             promotion = state.is_promotion(move)
             if victim or promotion:
+                if see is not None and victim and not promotion and see(move) < 0:
+                    if bad_captures is not None:
+                        bad_captures.add(move)
+                    attacker = _ORDER_VALUE[state.moving_piece(move)]
+                    return -1e7 - 10 * _ORDER_VALUE[victim] + attacker
                 score = 1e9 + 90 * promotion
                 if victim:
                     attacker = _ORDER_VALUE[state.moving_piece(move)]

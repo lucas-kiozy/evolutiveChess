@@ -87,9 +87,30 @@ def test_pvs_nao_muda_o_valor_minimax():
         assert scores[0] == scores[1], fen
 
 
+def test_order_see_nao_muda_o_valor_minimax():
+    """Só a ordem muda: sem LMR, o valor na profundidade fixa é o mesmo."""
+    for fen in FENS[:12]:
+        scores = []
+        for order_see in (False, True):
+            config = SearchConfig(depth=3, null_move=False, order_see=order_see)
+            searcher = Searcher(GENOME, config)
+            state = new_game("chess_engine", fen)
+            searcher.choose_move(state)
+            scores.append(searcher.last_score)
+        assert scores[0] == scores[1], fen
+
+
+def test_order_see_sem_see_no_backend_da_erro():
+    searcher = Searcher(GENOME, SearchConfig(depth=2, order_see=True))
+    state = new_game("python-chess", FENS[0])
+    with pytest.raises(RuntimeError, match="see"):
+        searcher.choose_move(state)
+
+
 @pytest.mark.parametrize("keep_tables", [False, True])
 def test_busca_oficial_devolve_o_estado_intacto(keep_tables):
     flags = dict(null_move=True, lmr=True, pvs=True, qs_see=True, keep_tables=keep_tables)
+    flags.update(qs_evasions=True, qs_checks=True, order_see=True)
     searcher = Searcher(GENOME, SearchConfig(depth=3, **flags))
     for fen in FENS[:10]:
         state = new_game("chess_engine", fen)
