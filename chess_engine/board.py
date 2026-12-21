@@ -325,6 +325,72 @@ class Board:
             self._legal = self._generate_legal()
         return list(self._legal)
 
+    def has_legal_move(self):
+        """Existe lance legal? Fora de xeque, para no primeiro lance legal achado, sem gerar
+        a lista inteira (a busca da Luna só precisa saber se é mate ou afogamento no
+        horizonte; S3.1 da revisão de 2026-12-21). Em xeque, ou quando só restariam en
+        passant e roque, gera a lista completa (e a guarda no cache)."""
+        if self._legal is not None:
+            return bool(self._legal)
+        if self._in_check:
+            self._legal = self._generate_legal()
+            return bool(self._legal)
+        squares = self.squares
+        us = self.turn
+        them = -us
+        k = self._kings[us]
+        pinned = {}  # casa da peça cravada -> direção do rei até ela
+        for d in range(8):
+            sliders = _ORTH_SLIDERS if d < 4 else _DIAG_SLIDERS
+            own = -1
+            for t in RAYS[d][k]:
+                p = squares[t]
+                if not p:
+                    continue
+                if p * us > 0:
+                    if own >= 0:
+                        break
+                    own = t
+                    continue
+                if -p * us in sliders and own >= 0:
+                    pinned[own] = d
+                break
+        dfk = DIRECTION_BETWEEN[k]
+        fwd = 8 * us
+        for sq in range(64):
+            p = squares[sq] * us
+            if p <= 0 or p == KING:
+                continue
+            pin = pinned.get(sq, -1)
+            if p == KNIGHT:
+                if pin >= 0:
+                    continue
+                for t in KNIGHT_ATTACKS[sq]:
+                    if squares[t] * us <= 0:
+                        return True
+            elif p == PAWN:
+                t = sq + fwd
+                if not squares[t] and (pin < 0 or dfk[t] == pin):
+                    return True
+                for t in PAWN_ATTACKS[us][sq]:
+                    if squares[t] * us < 0 and (pin < 0 or dfk[t] == pin):
+                        return True
+            else:
+                dirs = (4, 5, 6, 7) if p == BISHOP else (0, 1, 2, 3) if p == ROOK else range(8)
+                for d in dirs:
+                    ray = RAYS[d][sq]
+                    if ray and squares[ray[0]] * us <= 0 and (pin < 0 or dfk[ray[0]] == pin):
+                        return True
+        squares[k] = EMPTY  # o rei não pode se esconder atrás de si mesmo
+        try:
+            for t in KING_ATTACKS[k]:
+                if squares[t] * us <= 0 and not self._attacked(t, them):
+                    return True
+        finally:
+            squares[k] = KING * us
+        self._legal = self._generate_legal()  # raro: só en passant ou roque, ou nenhum lance
+        return bool(self._legal)
+
     def legal_captures(self):
         """Lances legais que capturam ou promovem (para a quiescência da Luna), sem gerar os
         lances quietos. Mesmas regras de ``legal_moves``; não guarda cache."""
