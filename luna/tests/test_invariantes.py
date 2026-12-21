@@ -189,3 +189,16 @@ def test_qs_checks_acha_o_mate_com_xeque_quieto():
     sem = _qs_com(XEQUE_QUIETO, qs_evasions=True)
     com = _qs_com(XEQUE_QUIETO, qs_evasions=True, qs_checks=True)
     assert com >= MATE_SCORE / 2 > sem
+
+
+def test_time_parity_joga_um_lance_legal_no_orcamento_de_tempo():
+    from luna.promotion import official_search
+
+    config = official_search(time_limit=0.6)
+    config.time_parity = True
+    assert SearchConfig.from_dict({"time_parity": True}).time_parity
+    searcher = Searcher(GENOME, config)
+    state = new_game("chess_engine", FENS[0])
+    move = searcher.choose_move(state)
+    assert move in state.legal_moves()
+    assert state.fen() == FENS[0]

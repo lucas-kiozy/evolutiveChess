@@ -198,6 +198,15 @@ class SearchConfig:
     # killers, e com ``lmr`` podem ser reduzidas como os lances quietos tardios. Precisa de
     # um backend com ``see()``. Desligada até passar na SPRT.
     order_see: bool = False
+    # Previsão da próxima camada no orçamento de tempo pela média geométrica das duas
+    # últimas razões, sqrt(t_d / t_{d-2}), em vez de t_d / t_{d-1} (fase 3 da revisão de
+    # 2026-12-21, achado da revisão de Física). Na v7 as camadas pares custam ~3,0x a
+    # anterior e as ímpares ~2,1x (Knuth e Moore 1975: a árvore mínima tem
+    # ~b^ceil(d/2) + b^floor(d/2) folhas), e a razão da última camada erra para um lado ou
+    # para o outro a cada camada. Nas 20 primeiras posições da bancada (PyPy, 50 camadas),
+    # o erro típico da previsão cai de 2,63x para 2,30x (a razão de mesma paridade dá
+    # 2,39x). Desligada até passar na SPRT.
+    time_parity: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -225,6 +234,7 @@ class SearchConfig:
             "qs_evasions",
             "qs_checks",
             "order_see",
+            "time_parity",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -396,6 +406,8 @@ class Searcher:
                 if d > min_depth and len(done) >= 2:
                     last, before = done[-1][3], done[-2][3]
                     factor = min(8.0, max(1.5, last / before)) if before > 1e-3 else 4.0
+                    if self.config.time_parity and len(done) >= 3 and done[-3][3] > 1e-3:
+                        factor = min(8.0, max(1.5, (last / done[-3][3]) ** 0.5))
                     finish = elapsed + last * factor
                     if self._unstable and can_extend:
                         room, why = ext, "não cabe no teto estendido"
