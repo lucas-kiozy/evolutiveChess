@@ -1,6 +1,6 @@
 # Catraca de promoção: protocolo pré-registrado
 
-**Versão do protocolo:** `2026-12-02` (constante `PROTOCOL` em `luna/promotion.py`, gravada em todo resultado)
+**Versão do protocolo:** `2026-12-10` (constante `PROTOCOL` em `luna/promotion.py`, gravada em todo resultado)
 **Origem:** reavaliação dos quatro especialistas em 2026-12-02 (proposta corrigida, alternativas da catraca e adendo do livro em `revisoes/especialistas-codigo-2026-11-30/reavaliacao-2026-12-02/` nos arquivos do projeto), com as decisões do Lucas do mesmo dia. A versão anterior, `2026-11-28`, está no fim.
 
 Uma Luna só vira a oficial passando pelas duas etapas abaixo. As regras são fixadas **antes** de cada desafio e não mudam durante ele. Se uma regra precisar mudar, ela vale só para os desafios seguintes, com uma versão nova do protocolo.

@@ -690,6 +690,11 @@ class Searcher:
                 m for m in state.legal_moves() if state.is_capture(m) or state.is_promotion(m)
             ]
         see = getattr(state, "see", None) if self.config.qs_see else None
+        if self.config.qs_see and see is None:
+            raise RuntimeError(
+                "qs_see=True, mas o backend não tem see(): a quiescência mudaria em silêncio "
+                "(use o backend chess_engine ou qs_see=False)"
+            )
         genes = self.genome.genes
         for move in self._ordered(state, captures):
             if see is not None and not state.is_promotion(move):

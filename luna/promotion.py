@@ -96,10 +96,9 @@ OFFICIAL_MOVE_TIME = 20.0
 OFFICIAL_BUDGET = TimeBudget(move_time=OFFICIAL_MOVE_TIME)
 #: Poda por lance nulo nas partidas oficiais. Ligada em 2026-11-29 depois de vencer a
 #: busca sem ela, com a luna-v5 e o orçamento de tempo dos dois lados: 32-14-18 em 64
-#: partidas pareadas, +77 Elo (IC 95%: +11 a +149). Ainda não passou pela catraca. O
-#: ``TRAINING_SEARCH`` padrão continua sem ela; o treino-v5 a ligou pelo script externo
-#: ``luna-treinos/treino_v5.py`` (decisão de 2026-11-29), que vai para o repositório no
-#: PR de treino da proposta de 2026-12-02.
+#: partidas pareadas, +77 Elo (IC 95%: +11 a +149). Confirmada depois na SPRT de não
+#: inferioridade nas condições oficiais (H1, ``luna-treinos/desafios/lance-nulo/``). O
+#: ``TRAINING_SEARCH_V5`` (catraca rápida, SPSA e DFE) também a usa.
 OFFICIAL_NULL_MOVE = True
 #: Pacote de busca aceito em 2026-12-18 e 19 (revisão de 2026-12-17, opções 2 e 3), medido a
 #: 3 s por lance com a mesma luna-v6.2 dos dois lados: LMR + PVS + tabelas mantidas entre lances
@@ -255,7 +254,38 @@ class PromotionConfig:
             "busca_oficial": asdict(white_cand.black_search or white_cand.search),
             "livro_hash": book_hash(self.book),
             "code_trees": code_trees(),
+            "ambiente": run_environment(),
         }
+
+
+def run_environment() -> dict:
+    """Commit completo, interpretador e versão do python-chess, gravados em cada resultado
+    para o experimento poder ser refeito (S4.7 da revisão de 2026-12-21)."""
+    import platform
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    try:
+        commit = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        commit = None
+    try:
+        import chess
+
+        chess_version = chess.__version__
+    except ImportError:
+        chess_version = None
+    return {
+        "commit": commit,
+        "python": f"{platform.python_implementation()} {platform.python_version()}",
+        "chess": chess_version,
+    }
 
 
 def llr(pair_scores: list[float], elo0: float, elo1: float) -> float:
