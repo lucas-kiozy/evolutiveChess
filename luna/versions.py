@@ -34,9 +34,19 @@ class LunaVersion:
     source: dict  # run_dir, geração, id, estatísticas, backend
     created: str
     notes: str = ""
+    #: Opções da busca com que esta versão joga as partidas oficiais (``null_move``,
+    #: ``lmr``, ``pvs``, ``keep_tables``, ``qs_see``). ``search`` é a busca do treino que a
+    #: gerou. None (versões salvas antes de 2026-12-21) = ``LEGACY_OFFICIAL_FLAGS``.
+    official_search: Optional[dict] = None
+
+    def official_flags(self) -> dict:
+        """Opções da busca oficial desta versão, para ``promotion.official_search``."""
+        from luna.promotion import LEGACY_OFFICIAL_FLAGS
+
+        return dict(self.official_search or LEGACY_OFFICIAL_FLAGS)
 
     def to_dict(self) -> dict:
-        return {
+        d = {
             "name": self.name,
             "created": self.created,
             "notes": self.notes,
@@ -44,6 +54,9 @@ class LunaVersion:
             "search": asdict(self.search),
             "genome": self.genome.to_dict(),
         }
+        if self.official_search is not None:
+            d["busca_oficial"] = dict(self.official_search)
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "LunaVersion":
@@ -54,6 +67,7 @@ class LunaVersion:
             source=d.get("source", {}),
             created=d.get("created", ""),
             notes=d.get("notes", ""),
+            official_search=d.get("busca_oficial"),
         )
 
 

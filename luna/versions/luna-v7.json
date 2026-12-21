@@ -121,5 +121,12 @@
       "turn_bonus": 15.0,
       "turn_bonus_until": 10.0
     }
+  },
+  "busca_oficial": {
+    "null_move": true,
+    "lmr": true,
+    "pvs": true,
+    "keep_tables": true,
+    "qs_see": true
   }
 }

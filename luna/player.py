@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import os
 import random
+import time
 from typing import Optional, Sequence
 
 from luna.adapters import DEFAULT_BACKEND, new_game
@@ -86,9 +87,11 @@ class LunaPlayer:
         budget: Optional[TimeBudget] = None,
         noise: float = 0.0,
         first_moves: Optional[dict] = None,
+        flags: Optional[dict] = None,
     ):
         base = search or SearchConfig()
-        config = official_search(depth, time_limit, budget)  # None = escala por lance
+        # depth None = escala por lance; flags None = opções da busca oficial atual.
+        config = official_search(depth, time_limit, budget, flags)
         config.quiescence_depth = base.quiescence_depth
         config.contempt = base.contempt
         config.noise = noise
@@ -96,6 +99,7 @@ class LunaPlayer:
         self.searcher = Searcher(genome, config, random.Random(seed))
         self.backend = backend
         self._state: Optional[GameState] = None  # partida até o último lance da Luna
+        self._analysis: Optional[dict] = None
 
     @property
     def last_score(self) -> Optional[float]:
@@ -121,8 +125,17 @@ class LunaPlayer:
         """Tempo, profundidade, nós e se o último lance usou extensão (vazio sem orçamento)."""
         return self.searcher.last_info
 
+    @property
+    def last_analysis(self) -> Optional[dict]:
+        """O que a busca viu no último lance: ``score`` (centipeões, do ponto de vista da
+        Luna), ``depth``, ``nodes`` e ``seconds``, quando existirem. None se o lance não
+        foi buscado (lance fixo de abertura ou lance ilegal trocado). O rating grava isso
+        nos comentários do PGN (S2.3 da revisão de 2026-12-21)."""
+        return self._analysis
+
     def new_game(self, color: object = None) -> None:
         self._state = None
+        self._analysis = None
         self.searcher.new_game()
 
     def set_clock(self, time_ms: Optional[float], inc_ms: Optional[float] = None) -> None:
@@ -134,16 +147,26 @@ class LunaPlayer:
 
     def choose_move(self, fen: str, legal_moves: Sequence[str]) -> str:
         state = self._follow(fen)
+        self._analysis = None
         fixed = _first_move(fen, self.first_moves)
         if fixed in legal_moves:
             state.push(state.parse_uci(fixed))
             self._state = state
             return fixed
+        nodes0 = self.searcher.nodes
+        t0 = time.monotonic()
         move = self.searcher.choose_move(state)
         uci = state.uci(move) if move is not None else None
         if uci not in legal_moves:
             self._state = None
             return legal_moves[0]
+        info = self.searcher.last_info if self.searcher.config.budget is not None else {}
+        self._analysis = {
+            "score": self.searcher.last_score,
+            "depth": info.get("depth"),
+            "nodes": self.searcher.nodes - nodes0,
+            "seconds": time.monotonic() - t0,
+        }
         state.push(move)
         self._state = state
         return uci
@@ -190,6 +213,7 @@ def player_from_version(
         budget=budget,
         noise=noise,
         first_moves=first_moves,
+        flags=version.official_flags(),
     )
 
 

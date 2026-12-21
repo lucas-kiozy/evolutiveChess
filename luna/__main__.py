@@ -143,7 +143,7 @@ def main(argv: list[str] | None = None) -> None:
     _common_test_args(p)
     p.add_argument(
         "--busca",
-        help="busca dos dois lados: treino, oficial, tempo:S ou config.json (padrão: oficial)",
+        help="busca dos dois lados: treino, oficial, tempo:S, nos:N ou config.json (padrão: oficial)",
     )
     p.add_argument(
         "--busca-candidata",

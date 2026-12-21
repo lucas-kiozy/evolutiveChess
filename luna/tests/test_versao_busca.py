@@ -1,0 +1,36 @@
+"""Cada versão joga com a própria busca oficial (S4.4 da revisão de 2026-12-21)."""
+
+from luna.player import player_from_version
+from luna.promotion import LEGACY_OFFICIAL_FLAGS, OFFICIAL_SEARCH_FLAGS, official_search
+from luna.versions import LunaVersion, load_version
+
+
+def _flags(config) -> dict:
+    return {k: getattr(config, k) for k in LEGACY_OFFICIAL_FLAGS}
+
+
+def test_luna_v7_joga_com_a_busca_nova():
+    version = load_version("luna-v7")
+    assert version.official_flags() == {"null_move": True, **OFFICIAL_SEARCH_FLAGS}
+    player = player_from_version("luna-v7", time_limit=0)
+    assert _flags(player.searcher.config) == version.official_flags()
+
+
+def test_versao_antiga_joga_com_a_busca_de_antes_da_v7():
+    version = load_version("luna-v6.2")
+    assert version.official_search is None
+    assert version.official_flags() == LEGACY_OFFICIAL_FLAGS
+    player = player_from_version("luna-v6.2", time_limit=0)
+    assert _flags(player.searcher.config) == LEGACY_OFFICIAL_FLAGS
+
+
+def test_busca_oficial_vai_e_volta_no_json():
+    version = load_version("luna-v7")
+    again = LunaVersion.from_dict(version.to_dict())
+    assert again.official_search == version.official_search
+    assert "busca_oficial" not in load_version("luna-v6.2").to_dict()
+
+
+def test_official_search_sem_flags_usa_as_atuais():
+    assert _flags(official_search()) == {"null_move": True, **OFFICIAL_SEARCH_FLAGS}
+    assert _flags(official_search(flags=LEGACY_OFFICIAL_FLAGS)) == LEGACY_OFFICIAL_FLAGS

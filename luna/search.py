@@ -159,6 +159,11 @@ class SearchConfig:
     # Com ``extra_depth``, uma camada além da escala só começa se o lance gastou menos
     # de ``EXTRA_START_FRACTION`` dos nós.
     node_limit: Optional[int] = None
+    # Com ``node_limit``: fração dos nós até a qual uma camada além da escala ainda pode
+    # começar. None = ``EXTRA_START_FRACTION`` (0,25). Com 0,25, a busca usava só ~40% do
+    # orçamento de nós (revisão de 2026-12-21, S2.6/S4.6); 1,0 = sempre começa a camada
+    # seguinte e aproveita a camada interrompida, como no regime ``nos:N``.
+    node_start_fraction: Optional[float] = None
     # Poda por lance nulo (só com ``heuristics``). Ligada nas partidas oficiais
     # (``luna.promotion.OFFICIAL_NULL_MOVE``).
     null_move: bool = False
@@ -195,6 +200,7 @@ class SearchConfig:
             "extra_depth",
             "budget",
             "node_limit",
+            "node_start_fraction",
             "null_move",
             "lmr",
             "aspiration",
@@ -327,8 +333,11 @@ class Searcher:
         if deadline is not None and time.monotonic() > deadline - limit * keep:
             return False
         node_limit = self.config.node_limit
-        if node_cap is not None and self.nodes > node_cap - node_limit * keep:
-            return False
+        if node_cap is not None:
+            frac = self.config.node_start_fraction
+            keep_nodes = 1 - (EXTRA_START_FRACTION if frac is None else frac)
+            if self.nodes > node_cap - node_limit * keep_nodes:
+                return False
         return True
 
     def caps(self) -> tuple[float, float]:
