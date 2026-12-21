@@ -58,7 +58,7 @@ def parse_epd(line: str) -> dict:
     return out
 
 
-def solve(genome, line: str, nodes: int) -> dict:
+def solve(genome, line: str, nodes: int, options: dict | None = None) -> dict:
     import chess
 
     p = parse_epd(line)
@@ -68,6 +68,8 @@ def solve(genome, line: str, nodes: int) -> dict:
     cfg = official_search(time_limit=None)
     cfg.extra_depth = 60
     cfg.node_limit = nodes
+    for key, value in (options or {}).items():
+        setattr(cfg, key, value)
     searcher = Searcher(genome, cfg)
     state = new_game("chess_engine", p["fen"])
     move = state.uci(searcher.choose_move(state))
@@ -97,7 +99,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--passo", type=int, default=1, help="usa 1 de cada N posições")
     ap.add_argument("--saida", type=Path, help="grava uma linha JSON por posição")
     ap.add_argument("--compara", type=Path, help="McNemar contra outra medição")
+    ap.add_argument(
+        "--opcao",
+        action="append",
+        default=[],
+        metavar="CAMPO=JSON",
+        help="troca um campo da busca, ex.: --opcao qs_evasions=true",
+    )
     args = ap.parse_args(argv)
+    options = {}
+    for item in args.opcao:
+        key, _, value = item.partition("=")
+        options[key] = json.loads(value)
 
     version = args.versao or official_name()
     genome = load_version(version).genome
@@ -108,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         "suite_sha256": sha256(args.suite),
         "versao": version,
         "nos": args.nos,
+        "opcoes": options,
         "python": f"{platform.python_implementation()} {platform.python_version()}",
     }
     print(json.dumps(head, ensure_ascii=False), flush=True)
@@ -117,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     res = []
     t0 = time.process_time()
     for line in lines:
-        r = solve(genome, line, args.nos)
+        r = solve(genome, line, args.nos, options)
         res.append(r)
         if out:
             out.write(json.dumps(r) + "\n")

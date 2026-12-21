@@ -128,7 +128,7 @@ def test_assinatura_da_busca_oficial():
 MATE = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3"
 #: Garfo de cavalo: rei branco em xeque e dama em a1 atacada. Parada, a posição vale uma dama
 #: contra um cavalo para as brancas; depois da fuga do rei, o cavalo leva a dama.
-GARFO = "7k/8/8/8/8/8/2n4P/Q3K3 w - - 0 1"
+GARFO = "6k1/8/8/8/8/8/2n4P/Q3K3 w - - 0 1"
 
 
 def _qs(fen: str) -> float:
@@ -145,3 +145,26 @@ def test_quiescencia_ve_o_mate_em_xeque():
 @pytest.mark.xfail(strict=True, reason="quiescência não trata xeque (S2.1, S4.10)")
 def test_quiescencia_ve_o_garfo_em_xeque():
     assert _qs(GARFO) < 0
+
+
+def _qs_com(fen: str, **flags) -> float:
+    searcher = Searcher(GENOME, SearchConfig(depth=1, qs_see=True, **flags))
+    state = new_game("chess_engine", fen)
+    score = searcher._quiescence(state, -float("inf"), float("inf"), 0, 8)
+    assert state.fen() == fen
+    return score
+
+
+def test_qs_evasions_ve_o_mate_e_o_garfo_em_xeque():
+    assert _qs_com(MATE, qs_evasions=True) <= -MATE_SCORE / 2
+    assert _qs_com(GARFO, qs_evasions=True) < 0
+
+
+#: As brancas dão mate com um xeque quieto: 1.Ra8# (mate do corredor).
+XEQUE_QUIETO = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"
+
+
+def test_qs_checks_acha_o_mate_com_xeque_quieto():
+    sem = _qs_com(XEQUE_QUIETO, qs_evasions=True)
+    com = _qs_com(XEQUE_QUIETO, qs_evasions=True, qs_checks=True)
+    assert com >= MATE_SCORE / 2 > sem

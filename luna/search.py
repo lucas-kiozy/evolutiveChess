@@ -87,6 +87,7 @@ _EXACT, _LOWER, _UPPER = 0, 1, 2  # tipo do escore guardado na tabela de transpo
 _TT_MAX = 500_000  # posições na tabela antes de esvaziá-la
 EXTRA_START_FRACTION = 0.25  # camada além da escala só começa antes deste tanto do limite
 INF = float("inf")
+QS_EVASION_FLOOR = -2  # com qs_evasions, defesas de xeque até 2 meios-lances além do fim
 EVAL_CACHE_SIZE = 500_000  # posições no cache de avaliação antes de esvaziá-lo
 MAX_PLY = 1000  # escores acima de MATE_SCORE - MAX_PLY são mates
 #: Segundos por lance em todas as partidas da Luna, treino e oficiais (decisão do
@@ -184,6 +185,14 @@ class SearchConfig:
     # troca, ou que nem ganhando a peça chegam perto de alpha, não são buscadas
     # (Heinz 1999 sobre poda na quiescência, citado de memória). Desligada até passar.
     qs_see: bool = False
+    # Quiescência em xeque (S2.1a da revisão de 2026-12-21): com o lado a jogar em xeque,
+    # não aceita a posição parada; busca todas as defesas e devolve mate se não houver.
+    # Até ``QS_EVASION_FLOOR`` meios-lances além do fim da quiescência. Desligada até
+    # passar na SPRT.
+    qs_evasions: bool = False
+    # Lances quietos que dão xeque no primeiro meio-lance da quiescência (S2.1b). Só com
+    # ``qs_evasions``, senão o xeque seria avaliado parado. Desligada até passar na SPRT.
+    qs_checks: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -208,6 +217,8 @@ class SearchConfig:
             "pvs",
             "keep_tables",
             "qs_see",
+            "qs_evasions",
+            "qs_checks",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -702,6 +713,8 @@ class Searcher:
     def _quiescence(
         self, state: GameState, alpha: float, beta: float, ply: int, qdepth: int
     ) -> float:
+        if self.config.qs_evasions and qdepth > QS_EVASION_FLOOR and state.is_check():
+            return self._qs_evasions(state, alpha, beta, ply, qdepth)
         until = self._tb_until
         ckey = (state.key(), bool(until) and state.fullmove > until)
         stand_pat = self._eval_cache.get(ckey)
@@ -727,8 +740,14 @@ class Searcher:
                 "(use o backend chess_engine ou qs_see=False)"
             )
         genes = self.genome.genes
-        for move in self._ordered(state, captures):
-            if see is not None and not state.is_promotion(move):
+        ordered = self._ordered(state, captures)
+        quiet: tuple | set = ()
+        if self.config.qs_checks and self.config.qs_evasions and qdepth == self.quiescence_depth:
+            caps = set(captures)
+            quiet = {m for m in state.legal_moves() if m not in caps and state.gives_check(m)}
+            ordered += sorted(quiet, key=state.uci)
+        for move in ordered:
+            if see is not None and not state.is_promotion(move) and move not in quiet:
                 victim = state.captured_piece(move)
                 if stand_pat + genes[_GENE_OF[victim]] + DELTA_MARGIN < alpha:
                     continue  # poda delta: nem ganhando a peça chega a alpha
@@ -743,6 +762,27 @@ class Searcher:
             if score > alpha:
                 alpha = score
         return alpha
+
+    def _qs_evasions(
+        self, state: GameState, alpha: float, beta: float, ply: int, qdepth: int
+    ) -> float:
+        """Quiescência com o lado a jogar em xeque: todas as defesas, sem posição parada."""
+        moves = state.legal_moves()
+        if not moves:
+            return -(MATE_SCORE - ply)
+        best = -float("inf")
+        for move in self._ordered(state, moves):
+            self._tick()
+            state.push(move)
+            score = -self._quiescence(state, -beta, -alpha, ply + 1, qdepth - 1)
+            state.pop()
+            if score > best:
+                best = score
+            if score >= beta:
+                return score
+            if score > alpha:
+                alpha = score
+        return best
 
     @staticmethod
     def _ordered(state: GameState, moves: list[Move]) -> list[Move]:
