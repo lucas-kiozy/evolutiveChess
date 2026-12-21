@@ -44,6 +44,9 @@ class ChessEngineGame:
     def legal_moves(self) -> list[int]:
         return self._board.legal_moves()
 
+    def has_legal_move(self) -> bool:
+        return self._board.has_legal_move()
+
     def push(self, move: int) -> None:
         self._board.push(move)
 

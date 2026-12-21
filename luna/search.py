@@ -87,6 +87,7 @@ _EXACT, _LOWER, _UPPER = 0, 1, 2  # tipo do escore guardado na tabela de transpo
 _TT_MAX = 500_000  # posições na tabela antes de esvaziá-la
 EXTRA_START_FRACTION = 0.25  # camada além da escala só começa antes deste tanto do limite
 INF = float("inf")
+EVAL_CACHE_SIZE = 500_000  # posições no cache de avaliação antes de esvaziá-lo
 MAX_PLY = 1000  # escores acima de MATE_SCORE - MAX_PLY são mates
 #: Segundos por lance em todas as partidas da Luna, treino e oficiais (decisão do
 #: Lucas em 2026-11-02).
@@ -258,6 +259,12 @@ class Searcher:
         self._deadline: Optional[float] = None
         self._node_cap: Optional[int] = None  # nós absolutos em que o lance acaba
         self._tt: dict = {}
+        # Cache da avaliação estática (S3.3 da revisão de 2026-12-21): a avaliação é função
+        # da posição (chave Zobrist, com vez, roques e en passant) e, por causa do
+        # ``turn_bonus``, de o número do lance já ter passado de ``turn_bonus_until``. Por
+        # Searcher, porque cada um tem o seu genoma. Exato: não muda a árvore.
+        self._eval_cache: dict = {}
+        self._tb_until = g["turn_bonus_until"] if g["turn_bonus"] else 0
         self._killers: dict[int, list] = {}
         self._history: dict = {}
         # Orçamento de tempo: créditos gastos na partida, relógio e estatísticas do lance.
@@ -531,9 +538,6 @@ class Searcher:
         self._tick()
         if state.is_repetition():
             return self._draw_score(ply)
-        moves = state.legal_moves()
-        if not moves:
-            return -(MATE_SCORE - ply) if state.is_check() else self._draw_score(ply)
         # Extensão em xeque: o lado em xeque tem poucas respostas, então olhar um
         # meio-lance a mais custa pouco e evita julgar a posição no meio de um ataque.
         # ``extensions`` limita quantas vezes isso acontece numa mesma linha.
@@ -541,9 +545,18 @@ class Searcher:
         if extensions and in_check:
             depth += 1
             extensions -= 1
+        # Mate e afogamento vêm antes de tudo. No horizonte e antes da tabela, basta saber
+        # se existe algum lance legal, sem gerar a lista (S3.1 da revisão de 2026-12-21):
+        # a árvore é a mesma de quando a lista era gerada aqui.
+        has_move = getattr(state, "has_legal_move", None)
         if depth <= 0:
+            if not (has_move() if has_move else state.legal_moves()):
+                return -(MATE_SCORE - ply) if in_check else self._draw_score(ply)
             return self._quiescence(state, alpha, beta, ply, self.quiescence_depth)
         if not self.config.heuristics:
+            moves = state.legal_moves()
+            if not moves:
+                return -(MATE_SCORE - ply) if in_check else self._draw_score(ply)
             for move in self._ordered(state, moves):
                 state.push(move)
                 score = -self._negamax(state, depth - 1, -beta, -alpha, ply + 1, extensions)
@@ -565,8 +578,11 @@ class Searcher:
                     e_flag == _EXACT
                     or (e_flag == _LOWER and score >= beta)
                     or (e_flag == _UPPER and score <= alpha)
-                ):
+                ) and (has_move() if has_move else state.legal_moves()):
                     return score
+        moves = state.legal_moves()
+        if not moves:
+            return -(MATE_SCORE - ply) if in_check else self._draw_score(ply)
         # Poda por lance nulo (Beal 1990, "A generalised quiescence search algorithm",
         # *Artificial Intelligence* 43:85-98; Donninger 1993, *ICCA Journal* 16(3):137-143):
         # se mesmo passando a vez a posição ainda bate beta numa busca R meios-lances mais
@@ -686,7 +702,13 @@ class Searcher:
     def _quiescence(
         self, state: GameState, alpha: float, beta: float, ply: int, qdepth: int
     ) -> float:
-        stand_pat = evaluate(state, self.genome)
+        until = self._tb_until
+        ckey = (state.key(), bool(until) and state.fullmove > until)
+        stand_pat = self._eval_cache.get(ckey)
+        if stand_pat is None:
+            if len(self._eval_cache) >= EVAL_CACHE_SIZE:
+                self._eval_cache.clear()
+            stand_pat = self._eval_cache[ckey] = evaluate(state, self.genome)
         if qdepth <= 0 or stand_pat >= beta:
             return stand_pat
         if stand_pat > alpha:

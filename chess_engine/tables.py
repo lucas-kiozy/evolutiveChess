@@ -76,12 +76,16 @@ CASTLING_MASK[60] = 15 & ~(CASTLE_BK | CASTLE_BQ)  # e8
 CASTLING_MASK[56] = 15 & ~CASTLE_BQ                 # a8
 CASTLING_MASK[63] = 15 & ~CASTLE_BK                 # h8
 
-# Zobrist: chaves de 64 bits com semente fixa, para resultados reprodutíveis.
+# Zobrist: chaves com semente fixa, para resultados reprodutíveis. 63 bits, e não 64: no
+# PyPy, inteiros até 2**63 - 1 cabem numa palavra de máquina, e os de 64 bits viravam
+# inteiros longos alocados a cada XOR e a cada consulta à tabela (S3.2 da revisão de
+# 2026-12-21). As mesmas sequências de 64 bits, sem o bit mais alto.
 _rng = random.Random(0x5EED_C4E55)
-ZOBRIST_PIECE = [[_rng.getrandbits(64) for _ in range(64)] for _ in range(13)]  # índice = peça + 6
-ZOBRIST_CASTLING = [_rng.getrandbits(64) for _ in range(16)]
-ZOBRIST_EP_FILE = [_rng.getrandbits(64) for _ in range(8)]
-ZOBRIST_BLACK_TO_MOVE = _rng.getrandbits(64)
+_MASK63 = (1 << 63) - 1
+ZOBRIST_PIECE = [[_rng.getrandbits(64) & _MASK63 for _ in range(64)] for _ in range(13)]  # peça + 6
+ZOBRIST_CASTLING = [_rng.getrandbits(64) & _MASK63 for _ in range(16)]
+ZOBRIST_EP_FILE = [_rng.getrandbits(64) & _MASK63 for _ in range(8)]
+ZOBRIST_BLACK_TO_MOVE = _rng.getrandbits(64) & _MASK63
 
 FILE_NAMES = "abcdefgh"
 RANK_NAMES = "12345678"

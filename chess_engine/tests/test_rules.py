@@ -413,3 +413,28 @@ def test_game_result_pgn():
     assert f'[Result "{result.outcome.result()}"]' in pgn
     assert f'[Termination "{result.outcome.termination}"]' in pgn
     assert pgn.rstrip().endswith(result.outcome.result())
+
+
+def test_has_legal_move_matches_legal_moves():
+    """``has_legal_move`` (S3.1 da revisão de 2026-12-21) concorda com ``legal_moves`` em
+    partidas aleatórias, em mates e afogamentos e com só en passant ou roque."""
+    special = [
+        "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1",  # afogamento
+        "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",  # mate
+        "8/8/8/8/k2Pp2Q/8/8/3K4 b - d3 0 1",  # en passant ilegal por cravada
+        "8/8/8/8/3Pp3/8/8/k1K5 b - d3 0 1",  # só en passant ou rei
+        "7k/8/8/8/8/8/5PPP/r3K2R w K - 0 1",  # rei cravado no canto
+    ]
+    for fen in special:
+        board = Board(fen)
+        assert board.has_legal_move() == bool(Board(fen).legal_moves()), fen
+    rng = random.Random(7)
+    for _ in range(150):
+        board = Board()
+        for _ in range(rng.randint(0, 160)):
+            fen = board.fen()
+            assert Board(fen).has_legal_move() == bool(Board(fen).legal_moves()), fen
+            moves = board.legal_moves()
+            if not moves:
+                break
+            board.push(rng.choice(moves))

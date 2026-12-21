@@ -56,6 +56,9 @@ class PythonChessGame:
     def legal_moves(self) -> list[chess.Move]:
         return list(self._board.legal_moves)
 
+    def has_legal_move(self) -> bool:
+        return any(True for _ in self._board.legal_moves)
+
     def push(self, move: chess.Move) -> None:
         self._board.push(move)
 
