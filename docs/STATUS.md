@@ -1,6 +1,6 @@
 # Relatório de status do projeto
 
-**Última atualização:** 2026-12-21 (quiescência em xeque e xeques quietos como opções da busca; suítes de problemas do Lichess)
+**Última atualização:** 2026-12-21 (SEE na ordenação e previsão par/ímpar do tempo como opções da busca)
 **Atualizado por:** agente de documentação ([.claude/agents/documentador.md](../.claude/agents/documentador.md))
 
 Este relatório é atualizado depois de cada alteração concluída no repositório. Itens de PRs ainda em revisão aparecem como `[~]` e só passam a `[x]` quando o PR é mergeado no `main`.
@@ -62,6 +62,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 | 2026-12-21 | Busca mais rápida com a árvore idêntica (fase 2 da revisão de 2026-12-21): no horizonte e antes da tabela de transposição só se confere se existe lance legal, cache da avaliação estática por posição e chaves Zobrist de 63 bits. Bancada oficial na profundidade 4 (40 posições, CPython): 13,8 mil → 19,4 mil nós/s (1,41x), mesma assinatura (mesmos lances, escores e nós) | 2 | [PR #52](https://github.com/lucas-kiozy/evolutiveChess/pull/52) |
 | 2026-12-21 | Tabuleiro sem os dados mortos das gerações (983 KB → 254 KB), gráfico da evolução do Elo das versões oficiais e botões de copiar FEN e PGN | 6 | [PR #53](https://github.com/lucas-kiozy/evolutiveChess/pull/53) |
 | 2026-12-21 | Fase 3 (S2.1) e fase 4 da revisão de 2026-12-21: opções `qs_evasions` (quiescência em xeque gera todas as evasões e enxerga o mate) e `qs_checks` (xeques quietos na primeira camada da quiescência), ambas desligadas na busca oficial até passarem na catraca; na WAC a 20 mil nós, 176 → 181 (só evasões) → 196 de 300 (evasões + xeques, McNemar p = 0,0003). FEN do teste do garfo corrigida (era impossível e o `xfail` passava pelo motivo errado). Suítes táticas estratificadas por tema e faixa de rating a partir do banco de problemas do Lichess (`tools/suite_puzzles.py`, `tools/suites/puzzles-dev.epd`; a parte selada fica fora do repositório) | 2 | [PR #54](https://github.com/lucas-kiozy/evolutiveChess/pull/54) |
+| 2026-12-21 | Opção `order_see` (fase 3 da revisão de 2026-12-21): na busca principal, capturas que perdem na troca estática vão para depois dos killers e podem ser reduzidas pela LMR; desligada até passar na SPRT. WAC a 20 mil nós: 176 → 180 de 300 (4 a 0, McNemar p = 0,125); com `qs_evasions` e `qs_checks`, 196 → 201. Opção `time_parity`: o orçamento de tempo prevê a próxima camada pela média geométrica das duas últimas razões (as camadas pares custam ~3,0x e as ímpares ~2,1x); erro típico da previsão de 2,63x para 2,30x em 20 posições da bancada; desligada até a SPRT | 2 | [PR #55](https://github.com/lucas-kiozy/evolutiveChess/pull/55) |
 
 ---
 

@@ -193,6 +193,20 @@ class SearchConfig:
     # Lances quietos que dão xeque no primeiro meio-lance da quiescência (S2.1b). Só com
     # ``qs_evasions``, senão o xeque seria avaliado parado. Desligada até passar na SPRT.
     qs_checks: bool = False
+    # SEE na ordenação da busca principal (fase 3 da revisão de 2026-12-21): capturas que
+    # perdem material na troca estática saem do grupo das capturas e vão para depois dos
+    # killers, e com ``lmr`` podem ser reduzidas como os lances quietos tardios. Precisa de
+    # um backend com ``see()``. Desligada até passar na SPRT.
+    order_see: bool = False
+    # Previsão da próxima camada no orçamento de tempo pela média geométrica das duas
+    # últimas razões, sqrt(t_d / t_{d-2}), em vez de t_d / t_{d-1} (fase 3 da revisão de
+    # 2026-12-21, achado da revisão de Física). Na v7 as camadas pares custam ~3,0x a
+    # anterior e as ímpares ~2,1x (Knuth e Moore 1975: a árvore mínima tem
+    # ~b^ceil(d/2) + b^floor(d/2) folhas), e a razão da última camada erra para um lado ou
+    # para o outro a cada camada. Nas 20 primeiras posições da bancada (PyPy, 50 camadas),
+    # o erro típico da previsão cai de 2,63x para 2,30x (a razão de mesma paridade dá
+    # 2,39x). Desligada até passar na SPRT.
+    time_parity: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -219,6 +233,8 @@ class SearchConfig:
             "qs_see",
             "qs_evasions",
             "qs_checks",
+            "order_see",
+            "time_parity",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -390,6 +406,8 @@ class Searcher:
                 if d > min_depth and len(done) >= 2:
                     last, before = done[-1][3], done[-2][3]
                     factor = min(8.0, max(1.5, last / before)) if before > 1e-3 else 4.0
+                    if self.config.time_parity and len(done) >= 3 and done[-3][3] > 1e-3:
+                        factor = min(8.0, max(1.5, (last / done[-3][3]) ** 0.5))
                     finish = elapsed + last * factor
                     if self._unstable and can_extend:
                         room, why = ext, "não cabe no teto estendido"
@@ -627,13 +645,15 @@ class Searcher:
         lmr = self.config.lmr and depth >= LMR_MIN_DEPTH and not in_check
         pvs = self.config.pvs
         killers_here = self._killers.get(ply, ()) if lmr else ()
-        for i, move in enumerate(self._ordered_heuristic(state, moves, ply, tt_move)):
+        bad_captures: set = set()
+        ordered = self._ordered_heuristic(state, moves, ply, tt_move, bad_captures)
+        for i, move in enumerate(ordered):
             quiet = not (state.is_capture(move) or state.is_promotion(move))
             state.push(move)
             reduce = 0
             if (
                 lmr
-                and quiet
+                and (quiet or move in bad_captures)
                 and i >= LMR_FULL_MOVES
                 and move != tt_move
                 and move not in killers_here
@@ -682,12 +702,22 @@ class Searcher:
             move = old[3]
         self._tt[key] = (depth, _to_tt(score, ply), flag, move)
 
-    def _ordered_heuristic(self, state: GameState, moves: list[Move], ply: int, tt_move) -> list:
+    def _ordered_heuristic(
+        self, state: GameState, moves: list[Move], ply: int, tt_move, bad_captures=None
+    ) -> list:
         """Lance da tabela primeiro, depois capturas e promoções (MVV-LVA), killers e
-        os lances quietos pela history."""
+        os lances quietos pela history. Com ``order_see``, as capturas que perdem na troca
+        estática vão para depois dos killers e entram em ``bad_captures``."""
         killers = self._killers.get(ply, ())
         history = self._history
         white = state.white_to_move
+        see = None
+        if self.config.order_see:
+            see = getattr(state, "see", None)
+            if see is None:
+                raise RuntimeError(
+                    "order_see=True, mas o backend não tem see() (use o backend chess_engine)"
+                )
 
         def key(move: Move) -> float:
             if move == tt_move:
@@ -695,6 +725,11 @@ class Searcher:
             victim = state.captured_piece(move)
             promotion = state.is_promotion(move)
             if victim or promotion:
+                if see is not None and victim and not promotion and see(move) < 0:
+                    if bad_captures is not None:
+                        bad_captures.add(move)
+                    attacker = _ORDER_VALUE[state.moving_piece(move)]
+                    return -1e7 - 10 * _ORDER_VALUE[victim] + attacker
                 score = 1e9 + 90 * promotion
                 if victim:
                     attacker = _ORDER_VALUE[state.moving_piece(move)]
