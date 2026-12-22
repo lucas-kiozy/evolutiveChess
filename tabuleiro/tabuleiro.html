@@ -56,6 +56,15 @@ header p { margin: 6px 0 0; color: var(--muted); max-width: 70ch }
 .sq.tgt.cap::after { inset: 0; width: auto; height: auto; border-radius: 0; background: radial-gradient(transparent 0%, transparent 79%, var(--dot) 80%) }
 .sq.click { cursor: pointer }
 .board > [role=row] { display: contents }
+.frameRow { display: flex; gap: 6px; align-items: stretch; min-width: 0 }
+.frameRow > .frame { flex: 1; min-width: 0 }
+.evalbar { position: relative; width: 16px; flex: none; border-radius: 3px; overflow: hidden; background: #403d39; box-shadow: 0 1px 3px rgba(0, 0, 0, .35) }
+.evalbar .fill { position: absolute; left: 0; right: 0; bottom: 0; background: #f4f4f2; transition: height .35s ease }
+.evalbar.flip .fill { bottom: auto; top: 0 }
+.evalbar .num { position: absolute; left: 0; right: 0; text-align: center; font: 600 9px/1 var(--f-mono); writing-mode: vertical-rl; transform: rotate(180deg); bottom: 4px; color: #403d39 }
+.evalbar.neg .num { bottom: auto; top: 4px; color: #f4f4f2 }
+.evalbar.flip .num { bottom: auto; top: 4px } .evalbar.flip.neg .num { top: auto; bottom: 4px }
+@media (prefers-reduced-motion: reduce) { .evalbar .fill { transition: none } }
 .sq:focus-visible { outline: 3px solid #2563eb; outline-offset: -3px; z-index: 2 }
 .sanIn { width: 9em }
 /* Peças cburnett (Colin M.L. Burnett, GPLv2+), as mesmas do Lichess */
@@ -171,7 +180,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
   <div class="main">
     <div class="boardcol">
       <div class="player" id="topPlayer"></div>
-      <div class="frame"><div class="board" id="board" role="grid" aria-label="Tabuleiro"></div><svg class="arrow" id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="endBanner" id="endBanner" role="status" hidden></div><div class="promoPick" id="promoPick" role="dialog" aria-label="Escolha a peça da promoção" hidden></div></div>
+      <div class="frameRow"><div class="evalbar" id="evalBar" role="img" hidden><div class="fill"></div><span class="num" aria-hidden="true"></span></div><div class="frame"><div class="board" id="board" role="grid" aria-label="Tabuleiro"></div><svg class="arrow" id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="endBanner" id="endBanner" role="status" hidden></div><div class="promoPick" id="promoPick" role="dialog" aria-label="Escolha a peça da promoção" hidden></div></div></div>
       <div class="player" id="botPlayer"></div>
       <div class="controls" id="replayCtl">
         <button id="bStart" aria-label="Início">⏮</button>
@@ -1111,6 +1120,7 @@ function draw(b, opts = {}) {
   // Redesenhar a mesma posição (ex.: chegou a sugestão da Luna) mantém o seletor; qualquer outra posição o fecha
   if (promoFen !== null && b.fen() + mode !== promoFen) closePromo();
   boardEl.innerHTML = '';
+  if (mode !== 'study') setEvalBar(null);
   if (!mateBanner(b, opts.names)) banner(null);
   drawArrow(opts.arrow || null);
   const ks = b.kingSq(b.turn), chkSq = ks >= 0 && b.inCheck() ? ks : -1;
@@ -1141,6 +1151,23 @@ function draw(b, opts = {}) {
     row.appendChild(d);
   }
   if (hadFocus) { const el = boardEl.querySelector('[data-sq="' + focusSq + '"]'); if (el) el.focus(); }
+}
+
+// ---------- barra de vantagem (S6.3) ----------
+// Chance de vitória das brancas pela curva logística do Lichess (lichess.org/page/accuracy),
+// para a barra não saturar em ±3 peões. ``cp`` do ponto de vista das brancas; null esconde.
+function setEvalBar(cp, mateFor) {
+  const bar = $('evalBar');
+  if (cp === null || cp === undefined) { bar.hidden = true; return; }
+  const win = mateFor ? (mateFor > 0 ? 100 : 0) : 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+  bar.hidden = false;
+  bar.classList.toggle('flip', flipped);
+  bar.classList.toggle('neg', win < 50);
+  bar.querySelector('.fill').style.height = win.toFixed(1) + '%';
+  const txt = mateFor ? 'M' + Math.abs(mateFor) : (Math.abs(cp) / 100).toFixed(1);
+  bar.querySelector('.num').textContent = txt;
+  bar.setAttribute('aria-label', 'Vantagem: ' + (mateFor ? (mateFor > 0 ? 'brancas' : 'pretas') + ' dão mate em ' + Math.abs(mateFor)
+    : (cp >= 0 ? '+' : '−') + (Math.abs(cp) / 100).toFixed(2) + ', chance de vitória das brancas ' + Math.round(win) + '%'));
 }
 
 // ---------- teclado e leitor de tela (S6.10) ----------
@@ -1805,6 +1832,7 @@ function requestHint() {
 }
 function renderHint() {
   const box = $('hintBox');
+  setEvalBar(null);
   if (!$('chkHint').checked) { box.hidden = true; return; }
   box.hidden = false;
   if (study.edit && !studyValid()) { box.innerHTML = '<span class="note">Monte uma posição válida para a Luna sugerir um lance.</span>'; return; }
@@ -1824,6 +1852,8 @@ function renderHint() {
   let ev;
   if (Math.abs(h.score) >= MATE_SCORE - MAX_PLY) { const n = Math.ceil((MATE_SCORE - Math.abs(h.score)) / 2); ev = `${white > 0 ? 'brancas' : 'pretas'} dão mate em ${n}`; }
   else ev = `${white >= 0 ? '+' : '−'}${(Math.abs(white) / 100).toFixed(2)} (a favor das ${white >= 0 ? 'brancas' : 'pretas'})`;
+  if (Math.abs(h.score) >= MATE_SCORE - MAX_PLY) { const n = Math.ceil((MATE_SCORE - Math.abs(h.score)) / 2); setEvalBar(white, white > 0 ? n : -n); }
+  else setEvalBar(white);
   // Numeração dos lances da linha a partir do lance atual
   let n = b.full, w = b.turn === 1, txt = '';
   h.sans.forEach((s, i) => { if (w) txt += `${n}. ${s} `; else txt += (i === 0 ? `${n}… ` : '') + `${s} `; if (!w) n++; w = !w; });

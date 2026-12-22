@@ -73,6 +73,16 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   await pg.fill('#playSan', 'd5'); await pg.click('#playSanGo');
   check(await pieceAt(pg, 'd4') === 'wP' && await pieceAt(pg, 'd5') === 'bP', 'lances digitados na aba Jogar');
   check(errs.length === 0, 'erros na página (Jogar): ' + errs.join('; '));
+  // Barra de vantagem (S6.3): aparece com a sugestão do Estudo e some fora dele
+  const pb = await br.newPage({ viewport: { width: 1300, height: 900 } });
+  await pb.goto(URL); await pb.click('#tStudy');
+  await pb.fill('#sFen', '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1'); await pb.click('#sLoadFen'); await pb.click('#sAnalyze');
+  if (!(await pb.isChecked('#chkHint'))) await pb.check('#chkHint');
+  await pb.waitForFunction(() => !document.getElementById('evalBar').hidden, null, { timeout: 60000 });
+  const bar = await pb.evaluate(() => [document.getElementById('evalBar').getAttribute('aria-label'), document.querySelector('#evalBar .fill').style.height]);
+  check(bar[0] === 'Vantagem: brancas dão mate em 1' && bar[1] === '100%', 'barra de vantagem no mate: ' + bar);
+  await pb.click('#tPlay');
+  check(await pb.evaluate(() => document.getElementById('evalBar').hidden), 'barra escondida fora do Estudo');
   await br.close();
-  console.log('ok: teclado, leitor de tela e lance digitado');
+  console.log('ok: teclado, leitor de tela, lance digitado e barra de vantagem');
 })();
