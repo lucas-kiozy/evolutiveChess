@@ -1,6 +1,6 @@
 # Relatório de status do projeto
 
-**Última atualização:** 2026-12-21 (tabela de transposição de tamanho fixo como opção da busca)
+**Última atualização:** 2026-12-21 (calibração das suítes táticas com v5, v6.2 e v7)
 **Atualizado por:** agente de documentação ([.claude/agents/documentador.md](../.claude/agents/documentador.md))
 
 Este relatório é atualizado depois de cada alteração concluída no repositório. Itens de PRs ainda em revisão aparecem como `[~]` e só passam a `[x]` quando o PR é mergeado no `main`.
@@ -64,6 +64,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 | 2026-12-21 | Fase 3 (S2.1) e fase 4 da revisão de 2026-12-21: opções `qs_evasions` (quiescência em xeque gera todas as evasões e enxerga o mate) e `qs_checks` (xeques quietos na primeira camada da quiescência), ambas desligadas na busca oficial até passarem na catraca; na WAC a 20 mil nós, 176 → 181 (só evasões) → 196 de 300 (evasões + xeques, McNemar p = 0,0003). FEN do teste do garfo corrigida (era impossível e o `xfail` passava pelo motivo errado). Suítes táticas estratificadas por tema e faixa de rating a partir do banco de problemas do Lichess (`tools/suite_puzzles.py`, `tools/suites/puzzles-dev.epd`; a parte selada fica fora do repositório) | 2 | [PR #54](https://github.com/lucas-kiozy/evolutiveChess/pull/54) |
 | 2026-12-21 | Opção `order_see` (fase 3 da revisão de 2026-12-21): na busca principal, capturas que perdem na troca estática vão para depois dos killers e podem ser reduzidas pela LMR; desligada até passar na SPRT. WAC a 20 mil nós: 176 → 180 de 300 (4 a 0, McNemar p = 0,125); com `qs_evasions` e `qs_checks`, 196 → 201. Opção `time_parity`: o orçamento de tempo prevê a próxima camada pela média geométrica das duas últimas razões (as camadas pares custam ~3,0x e as ímpares ~2,1x); erro típico da previsão de 2,63x para 2,30x em 20 posições da bancada; desligada até a SPRT | 2 | [PR #55](https://github.com/lucas-kiozy/evolutiveChess/pull/55) |
 | 2026-12-21 | Opção `tt_fixed` (S3.5 da revisão de 2026-12-21): tabela de transposição de tamanho fixo (2^20 índices com duas vagas, uma por profundidade e outra que sempre substitui, chave inteira e geração por busca), no lugar do `dict` esvaziado inteiro a cada 500 mil entradas. Mesmos lances e escores numa busca isolada; nós/s iguais no PyPy (89,7 mil); desligada até a SPRT | 2 | [PR #56](https://github.com/lucas-kiozy/evolutiveChess/pull/56) |
+| 2026-12-21 | Calibração das suítes (fase 4): `suite_tatica` passa a usar a busca oficial de cada versão. WAC a 20 mil nós: v5 159, v6.2 163, v7 176 de 300 (v5 × v7, McNemar p = 0,002), então a WAC separa as versões. Puzzles dev do Lichess: 87% para as três, então eles servem só contra regressões (detalhes em `luna-treinos/calibracao-suites/LEIA-ME.md`) | 4 | [PR #57](https://github.com/lucas-kiozy/evolutiveChess/pull/57) |
 
 ---
 

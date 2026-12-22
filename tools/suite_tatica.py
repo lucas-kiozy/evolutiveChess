@@ -58,14 +58,16 @@ def parse_epd(line: str) -> dict:
     return out
 
 
-def solve(genome, line: str, nodes: int, options: dict | None = None) -> dict:
+def solve(
+    genome, line: str, nodes: int, options: dict | None = None, flags: dict | None = None
+) -> dict:
     import chess
 
     p = parse_epd(line)
     board = chess.Board(p["fen"])
     bm = {board.parse_san(s).uci() for s in p["bm"]}
     am = {board.parse_san(s).uci() for s in p["am"]}
-    cfg = official_search(time_limit=None)
+    cfg = official_search(time_limit=None, flags=flags)
     cfg.extra_depth = 60
     cfg.node_limit = nodes
     for key, value in (options or {}).items():
@@ -113,7 +115,11 @@ def main(argv: list[str] | None = None) -> int:
         options[key] = json.loads(value)
 
     version = args.versao or official_name()
-    genome = load_version(version).genome
+    luna = load_version(version)
+    genome = luna.genome
+    # A busca oficial da própria versão (``busca_oficial`` no JSON; as antigas jogam com a
+    # busca de antes da v7), para que a suíte compare versões como elas jogam.
+    flags = luna.official_flags()
     lines = [ln for ln in args.suite.read_text(encoding="utf-8").splitlines() if ln.strip()]
     lines = lines[args.inicio : args.fim : args.passo]
     head = {
@@ -122,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         "versao": version,
         "nos": args.nos,
         "opcoes": options,
+        "busca": flags,
         "python": f"{platform.python_implementation()} {platform.python_version()}",
     }
     print(json.dumps(head, ensure_ascii=False), flush=True)
@@ -131,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     res = []
     t0 = time.process_time()
     for line in lines:
-        r = solve(genome, line, args.nos, options)
+        r = solve(genome, line, args.nos, options, flags)
         res.append(r)
         if out:
             out.write(json.dumps(r) + "\n")
