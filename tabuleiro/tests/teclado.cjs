@@ -73,6 +73,21 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   await pg.fill('#playSan', 'd5'); await pg.click('#playSanGo');
   check(await pieceAt(pg, 'd4') === 'wP' && await pieceAt(pg, 'd5') === 'bP', 'lances digitados na aba Jogar');
   check(errs.length === 0, 'erros na página (Jogar): ' + errs.join('; '));
+  // PGN colado no Estudo (S6.9): cabeçalhos, comentários, variantes e NAGs ignorados
+  const pp = await br.newPage({ viewport: { width: 1300, height: 900 } });
+  await pp.goto(URL); await pp.click('#tStudy');
+  await pp.click('.pgnBox summary');
+  await pp.fill('#sPgn', '[Event "x"]\n[White "A"]\n1. e4 {abertura} e5 (1... c5 2. Nf3) 2. Nf3 $1 Nc6 3. Bb5 a6 4. O-O 1-0');
+  await pp.click('#sLoadPgn');
+  check(await pieceAt(pp, 'g1') === 'wK' && await pieceAt(pp, 'a6') === 'bP' && await pieceAt(pp, 'b5') === 'wB', 'PGN colado');
+  check((await pp.textContent('#pgnStatus')).includes('7 meios-lances'), 'status do PGN: ' + await pp.textContent('#pgnStatus'));
+  await pp.fill('#sPgn', '[FEN "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"]\n1. Ra8#');
+  await pp.click('#sLoadPgn');
+  check(await pieceAt(pp, 'a8') === 'wR', 'PGN com [FEN]');
+  await pp.fill('#sPgn', '1. e4 e5 2. Ke3');
+  await pp.click('#sLoadPgn');
+  check((await pp.textContent('#pgnStatus')).includes('Lance 2 não reconhecido'), 'PGN ilegal avisado');
+
   // Barra de vantagem (S6.3): aparece com a sugestão do Estudo e some fora dele
   const pb = await br.newPage({ viewport: { width: 1300, height: 900 } });
   await pb.goto(URL); await pb.click('#tStudy');
@@ -84,5 +99,5 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   await pb.click('#tPlay');
   check(await pb.evaluate(() => document.getElementById('evalBar').hidden), 'barra escondida fora do Estudo');
   await br.close();
-  console.log('ok: teclado, leitor de tela, lance digitado e barra de vantagem');
+  console.log('ok: teclado, leitor de tela, lance digitado, PGN colado e barra de vantagem');
 })();

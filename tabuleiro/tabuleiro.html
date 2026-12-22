@@ -67,6 +67,7 @@ header p { margin: 6px 0 0; color: var(--muted); max-width: 70ch }
 @media (prefers-reduced-motion: reduce) { .evalbar .fill { transition: none } }
 .sq:focus-visible { outline: 3px solid #2563eb; outline-offset: -3px; z-index: 2 }
 .sanIn { width: 9em }
+.pgnBox textarea { width: 100%; box-sizing: border-box; font: 12px/1.4 var(--f-mono); margin: 6px 0 }
 /* Peças cburnett (Colin M.L. Burnett, GPLv2+), as mesmas do Lichess */
 .pc { position: absolute; inset: 0; z-index: 1; background-size: cover; background-repeat: no-repeat }
 .pc.wK { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgdmlld0JveD0iMCAwIDQ1IDQ1Ij48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjEuNSI+PHBhdGggc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTIyLjUgMTEuNjNWNk0yMCA4aDUiLz48cGF0aCBmaWxsPSIjZmZmIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTIyLjUgMjVzNC41LTcuNSAzLTEwLjVjMCAwLTEtMi41LTMtMi41cy0zIDIuNS0zIDIuNWMtMS41IDMgMyAxMC41IDMgMTAuNSIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xMS41IDM3YzUuNSAzLjUgMTUuNSAzLjUgMjEgMHYtN3M5LTQuNSA2LTEwLjVjLTQtNi41LTEzLjUtMy41LTE2IDRWMjd2LTMuNWMtMy41LTcuNS0xMy0xMC41LTE2LTQtMyA2IDUgMTAgNSAxMHoiLz48cGF0aCBkPSJNMTEuNSAzMGM1LjUtMyAxNS41LTMgMjEgMG0tMjEgMy41YzUuNS0zIDE1LjUtMyAyMSAwbS0yMSAzLjVjNS41LTMgMTUuNS0zIDIxIDAiLz48L2c+PC9zdmc+") }
@@ -263,6 +264,11 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
           <input type="checkbox" id="chkHint" checked><label for="chkHint">Luna sugere o próximo lance</label>
         </div>
         <div class="sugg" id="hintBox" aria-live="polite" hidden></div>
+        <details class="pgnBox">
+          <summary>Colar PGN</summary>
+          <textarea id="sPgn" rows="4" spellcheck="false" aria-label="PGN da partida" placeholder="1. e4 e5 2. Nf3 Nc6 …"></textarea>
+          <button id="sLoadPgn">Carregar PGN</button> <span class="note" id="pgnStatus" aria-live="polite"></span>
+        </details>
         <div id="editBox" class="pane" style="padding:0">
           <div class="palette" id="palette"></div>
           <div class="row">
@@ -1732,6 +1738,30 @@ function studyTyped() {
 }
 $('studySanGo').onclick = studyTyped;
 $('studySan').addEventListener('keydown', e => { if (e.key === 'Enter') studyTyped(); });
+// PGN colado (S6.9): cabeçalho [FEN] opcional; comentários, variantes, NAGs e números são ignorados
+function pgnMoves(text) {
+  const fen = (text.match(/\[FEN\s+"([^"]+)"\]/) || [])[1] || START_FEN;
+  let body = text.replace(/\[[^\]]*\]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/;[^\n]*/g, ' ');
+  let prev; do { prev = body; body = body.replace(/\([^()]*\)/g, ' '); } while (body !== prev);
+  const toks = body.replace(/\$\d+/g, ' ').split(/\s+/)
+    .map(t => t.replace(/^\d+\.+/, '')).filter(t => t && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t));
+  return { fen, toks };
+}
+function loadPgn() {
+  const { fen, toks } = pgnMoves($('sPgn').value);
+  let b; try { b = new Board(fen); } catch (e) { $('pgnStatus').textContent = 'FEN do PGN inválida.'; return; }
+  const ms = [];
+  for (let i = 0; i < toks.length; i++) {
+    const m = parseTyped(b, toks[i]);
+    if (!m) { $('pgnStatus').textContent = `Lance ${Math.floor(i / 2) + 1} não reconhecido ou ilegal: ${toks[i]}`; return; }
+    ms.push(m); b.push(m);
+  }
+  loadSetup(fen); startAnalysis();
+  for (const m of ms) { study.sans.push(study.b.san(m)); study.b.push(m); }
+  study.sel = -1; renderStudy();
+  $('pgnStatus').textContent = `PGN carregado: ${ms.length} meios-lances.`;
+}
+$('sLoadPgn').onclick = loadPgn;
 function startAnalysis() {
   if (!studyValid()) return;
   const b = new Board(study.setup.fen());
