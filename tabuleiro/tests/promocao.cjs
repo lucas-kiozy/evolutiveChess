@@ -93,7 +93,7 @@ async function playUntilPromotion(pg, flipped) {
     depthSel: !!document.getElementById('selHintDepth'),
     above: document.getElementById('chkHint').getBoundingClientRect().y < document.getElementById('palette').getBoundingClientRect().y,
   }));
-  check(lay.tabs === 'tStudy* tPlay tSf', `abas fora da ordem ou aba inicial errada: ${lay.tabs}`);
+  check(lay.tabs === 'tStudy* tPlay tSf tTac', `abas fora da ordem ou aba inicial errada: ${lay.tabs}`);
   check(lay.hint, 'a sugestão da Luna devia vir marcada');
   check(!lay.depthSel, 'só a sugestão da Luna oficial devia existir (sem escolha de profundidade)');
   check(lay.above, 'o checkbox da sugestão devia ficar acima da paleta de peças');
