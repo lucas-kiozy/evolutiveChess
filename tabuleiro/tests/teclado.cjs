@@ -1,0 +1,88 @@
+// Teste de navegador do tabuleiro por teclado e leitor de tela (S6.10 da revisão de 2026-12-21).
+// Uso: node tabuleiro/tests/teclado.cjs  (precisa do pacote "playwright" com Chromium instalado)
+// Sai com código 0 se tudo passar; imprime o motivo e sai com 1 na primeira falha.
+const path = require('path');
+const { chromium } = require('playwright');
+
+const URL = 'file://' + path.resolve(__dirname, '..', 'tabuleiro.html');
+const sq = t => 'abcdefgh'.indexOf(t[0]) + 8 * (+t[1] - 1);
+function check(cond, msg) { if (!cond) { console.error('FALHOU: ' + msg); process.exit(1); } }
+const pieceAt = (pg, t) => pg.evaluate(s => { const e = document.querySelector(`#board .sq[data-sq="${s}"] .pc`); return e ? e.className.replace('pc ', '') : ''; }, sq(t));
+const label = (pg, t) => pg.evaluate(s => document.querySelector(`#board .sq[data-sq="${s}"]`).getAttribute('aria-label'), sq(t));
+const focused = pg => pg.evaluate(() => { const e = document.activeElement; return e && e.dataset ? e.dataset.sq : null; });
+
+(async () => {
+  const br = await chromium.launch();
+  for (const flipped of [false, true]) {
+    const pg = await br.newPage({ viewport: { width: 1400, height: 900 } });
+    const errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto(URL);
+    await pg.click('#tStudy');
+    await pg.click('#sStart');
+    await pg.click('#sAnalyze');
+    if (flipped) await pg.click('#sFlip');
+    const tag = flipped ? ' (girado)' : '';
+
+    // Estrutura: 8 linhas com 8 casas, uma só casa no Tab, rótulos em português
+    const shape = await pg.evaluate(() => ({
+      rows: document.querySelectorAll('#board > [role=row]').length,
+      cells: document.querySelectorAll('#board [role=gridcell]').length,
+      tabbable: document.querySelectorAll('#board [tabindex="0"]').length,
+      w: [...new Set([...document.querySelectorAll('#board .sq')].map(e => Math.round(e.getBoundingClientRect().width)))].length,
+    }));
+    check(shape.rows === 8 && shape.cells === 64, 'grade 8x8' + tag + ': ' + JSON.stringify(shape));
+    check(shape.tabbable === 1, 'uma casa no Tab' + tag);
+    check(shape.w === 1, 'casas do mesmo tamanho' + tag);
+    check(await label(pg, 'e2') === 'e2, peão branco', 'rótulo de e2' + tag + ': ' + await label(pg, 'e2'));
+    check(await label(pg, 'd8') === 'd8, dama preta', 'rótulo de d8' + tag);
+    check(await label(pg, 'e4') === 'e4, vazia', 'rótulo de e4' + tag);
+
+    // Teclado: foco em e2, Enter seleciona, seta para cima duas vezes, Enter joga e2e4
+    await pg.focus(`#board .sq[data-sq="${sq('e2')}"]`);
+    await pg.keyboard.press('Enter');
+    check(await focused(pg) === String(sq('e2')), 'foco continua em e2 depois de selecionar' + tag);
+    check((await label(pg, 'e4')).includes('destino possível'), 'e4 anunciada como destino' + tag);
+    // As setas seguem a tela: com o tabuleiro girado, "para cima" vai para a fileira 1
+    const up = flipped ? 'ArrowDown' : 'ArrowUp';
+    await pg.keyboard.press(up);
+    await pg.keyboard.press(up);
+    check(await focused(pg) === String(sq('e4')), 'setas levam a e4' + tag + ': ' + await focused(pg));
+    await pg.keyboard.press(' ');
+    check(await pieceAt(pg, 'e4') === 'wP', 'e2e4 pelo teclado' + tag);
+
+    // Lance digitado: SAN, com o b minúsculo como coluna e roque com zeros
+    for (const [txt, t, pc] of [['e5', 'e5', 'bP'], ['nf3', 'f3', 'wN'], ['Nc6', 'c6', 'bN'], ['Bc4', 'c4', 'wB'], ['b8=Q', null, null]]) {
+      await pg.fill('#studySan', txt);
+      await pg.press('#studySan', 'Enter');
+      if (t) check(await pieceAt(pg, t) === pc, `lance digitado ${txt}` + tag);
+      else check((await pg.textContent('#studyStatus')).includes('ilegal'), 'lance ilegal avisado' + tag);
+    }
+    await pg.fill('#studySan', 'g8f6'); await pg.press('#studySan', 'Enter');
+    await pg.fill('#studySan', '0-0'); await pg.press('#studySan', 'Enter');
+    check(await pieceAt(pg, 'g1') === 'wK', 'roque digitado com zeros' + tag);
+    check(errs.length === 0, 'erros na página' + tag + ': ' + errs.join('; '));
+    await pg.close();
+  }
+  // Aba Jogar: dois humanos, lance digitado
+  const pg = await br.newPage({ viewport: { width: 390, height: 844 } });
+  const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await pg.goto(URL);
+  await pg.click('#tPlay');
+  await pg.selectOption('#selSide', '0');
+  await pg.fill('#playSan', 'd4'); await pg.press('#playSan', 'Enter');
+  await pg.fill('#playSan', 'd5'); await pg.click('#playSanGo');
+  check(await pieceAt(pg, 'd4') === 'wP' && await pieceAt(pg, 'd5') === 'bP', 'lances digitados na aba Jogar');
+  check(errs.length === 0, 'erros na página (Jogar): ' + errs.join('; '));
+  // Barra de vantagem (S6.3): aparece com a sugestão do Estudo e some fora dele
+  const pb = await br.newPage({ viewport: { width: 1300, height: 900 } });
+  await pb.goto(URL); await pb.click('#tStudy');
+  await pb.fill('#sFen', '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1'); await pb.click('#sLoadFen'); await pb.click('#sAnalyze');
+  if (!(await pb.isChecked('#chkHint'))) await pb.check('#chkHint');
+  await pb.waitForFunction(() => !document.getElementById('evalBar').hidden, null, { timeout: 60000 });
+  const bar = await pb.evaluate(() => [document.getElementById('evalBar').getAttribute('aria-label'), document.querySelector('#evalBar .fill').style.height]);
+  check(bar[0] === 'Vantagem: brancas dão mate em 1' && bar[1] === '100%', 'barra de vantagem no mate: ' + bar);
+  await pb.click('#tPlay');
+  check(await pb.evaluate(() => document.getElementById('evalBar').hidden), 'barra escondida fora do Estudo');
+  await br.close();
+  console.log('ok: teclado, leitor de tela, lance digitado e barra de vantagem');
+})();
