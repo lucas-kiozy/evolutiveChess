@@ -1,6 +1,6 @@
 # Relatório de status do projeto
 
-**Última atualização:** 2026-12-22 (colar PGN no Estudo)
+**Última atualização:** 2026-12-22 (partidas do tabuleiro anotadas pelo Stockfish)
 **Atualizado por:** agente de documentação ([.claude/agents/documentador.md](../.claude/agents/documentador.md))
 
 Este relatório é atualizado depois de cada alteração concluída no repositório. Itens de PRs ainda em revisão aparecem como `[~]` e só passam a `[x]` quando o PR é mergeado no `main`.
@@ -67,6 +67,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 | 2026-12-21 | Calibração das suítes (fase 4): `suite_tatica` passa a usar a busca oficial de cada versão. WAC a 20 mil nós: v5 159, v6.2 163, v7 176 de 300 (v5 × v7, McNemar p = 0,002), então a WAC separa as versões. Puzzles dev do Lichess: 87% para as três, então eles servem só contra regressões (detalhes em `luna-treinos/calibracao-suites/LEIA-ME.md`) | 4 | [PR #57](https://github.com/lucas-kiozy/evolutiveChess/pull/57) |
 | 2026-12-22 | Tabuleiro: operável por teclado e leitor de tela (casas como células de grade com rótulo "e4, peão branco; destino possível", setas e Enter, uma casa no Tab), campo para digitar o lance em SAN ou UCI nas abas Jogar e Estudo, e barra de vantagem no Estudo (chance de vitória pela curva do Lichess); teste de navegador `tabuleiro/tests/teclado.cjs` | 6 | [PR #58](https://github.com/lucas-kiozy/evolutiveChess/pull/58) |
 | 2026-12-22 | Tabuleiro: colar um PGN no Estudo (cabeçalho `[FEN]` opcional; comentários, variantes e NAGs ignorados; avisa o primeiro lance ilegal) | 6 | [PR #59](https://github.com/lucas-kiozy/evolutiveChess/pull/59) |
+| 2026-12-22 | Tabuleiro: as 80 partidas contra o Stockfish anotadas pelo Stockfish 16 a 100 mil nós por posição (`tools/anotar_partidas.py`); no replay, barra de vantagem, seta com o melhor lance do Stockfish, marcas `?!`/`?`/`??` pelos limiares do Lichess e gráfico de avaliação clicável. Nas 60 partidas da medição de rating, a Luna fez 198 imprecisões, 47 erros e 24 erros graves em 3.619 lances | 6 | [PR #60](https://github.com/lucas-kiozy/evolutiveChess/pull/60) |
 
 ---
 

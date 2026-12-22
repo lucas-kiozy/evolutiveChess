@@ -88,6 +88,20 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   await pp.click('#sLoadPgn');
   check((await pp.textContent('#pgnStatus')).includes('Lance 2 não reconhecido'), 'PGN ilegal avisado');
 
+  // Replay anotado pelo Stockfish (S6.2): barra, seta, marcas na lista e gráfico clicável
+  const pr = await br.newPage({ viewport: { width: 1300, height: 1000 } });
+  const errsR = []; pr.on('pageerror', e => errsR.push(e.message));
+  await pr.goto(URL); await pr.click('#tSf');
+  await pr.click('#bNext');
+  const rep = await pr.evaluate(() => ({ bar: !document.getElementById('evalBar').hidden, arrow: document.getElementById('arrow').innerHTML.length > 0,
+    chart: !document.getElementById('evalChart').hidden, note: document.getElementById('annNote').textContent }));
+  check(rep.bar && rep.arrow && rep.chart && rep.note.includes('Stockfish 16'), 'replay anotado: ' + JSON.stringify(rep));
+  const wChart = await pr.evaluate(() => document.querySelector('#evalChart svg').getBoundingClientRect().width);
+  await pr.click('#evalChart svg', { position: { x: wChart - 4, y: 40 } });
+  const ply = (await pr.textContent('#plyLbl')).split('/');
+  check(+ply[1] - +ply[0] <= 1, 'clique no fim do gráfico vai ao fim da partida: ' + ply.join('/'));
+  check(errsR.length === 0, 'erros no replay: ' + errsR.join('; '));
+
   // Barra de vantagem (S6.3): aparece com a sugestão do Estudo e some fora dele
   const pb = await br.newPage({ viewport: { width: 1300, height: 900 } });
   await pb.goto(URL); await pb.click('#tStudy');
@@ -99,5 +113,5 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   await pb.click('#tPlay');
   check(await pb.evaluate(() => document.getElementById('evalBar').hidden), 'barra escondida fora do Estudo');
   await br.close();
-  console.log('ok: teclado, leitor de tela, lance digitado, PGN colado e barra de vantagem');
+  console.log('ok: teclado, leitor de tela, lance digitado, PGN colado, replay anotado e barra de vantagem');
 })();
