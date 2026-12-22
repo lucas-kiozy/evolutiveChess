@@ -93,7 +93,7 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   const errsR = []; pr.on('pageerror', e => errsR.push(e.message));
   await pr.goto(URL); await pr.click('#tSf');
   await pr.click('#bNext');
-  const rep = await pr.evaluate(() => ({ bar: !document.getElementById('evalBar').hidden, arrow: document.getElementById('arrow').innerHTML.length > 0,
+  const rep = await pr.evaluate(() => ({ bar: document.getElementById('evalBar').style.visibility === 'visible', arrow: document.getElementById('arrow').innerHTML.length > 0,
     chart: !document.getElementById('evalChart').hidden, note: document.getElementById('annNote').textContent }));
   check(rep.bar && rep.arrow && rep.chart && rep.note.includes('Stockfish 16'), 'replay anotado: ' + JSON.stringify(rep));
   const wChart = await pr.evaluate(() => document.querySelector('#evalChart svg').getBoundingClientRect().width);
@@ -107,11 +107,20 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   await pb.goto(URL); await pb.click('#tStudy');
   await pb.fill('#sFen', '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1'); await pb.click('#sLoadFen'); await pb.click('#sAnalyze');
   if (!(await pb.isChecked('#chkHint'))) await pb.check('#chkHint');
-  await pb.waitForFunction(() => !document.getElementById('evalBar').hidden, null, { timeout: 60000 });
+  await pb.waitForFunction(() => document.getElementById('evalBar').style.visibility === 'visible', null, { timeout: 60000 });
   const bar = await pb.evaluate(() => [document.getElementById('evalBar').getAttribute('aria-label'), document.querySelector('#evalBar .fill').style.height]);
   check(bar[0] === 'Vantagem: brancas dão mate em 1' && bar[1] === '100%', 'barra de vantagem no mate: ' + bar);
+  // Depois de um lance, a barra continua visível (esmaecida) com a avaliação anterior até
+  // chegar a nova, e o tabuleiro não muda de tamanho (pedido do Lucas em 2026-12-22)
+  const w0 = await pb.evaluate(() => document.getElementById('board').getBoundingClientRect().width);
+  await pb.fill('#studySan', 'Rb1'); await pb.press('#studySan', 'Enter');
+  const mid = await pb.evaluate(() => ({ vis: document.getElementById('evalBar').style.visibility, stale: document.getElementById('evalBar').classList.contains('stale'), w: document.getElementById('board').getBoundingClientRect().width }));
+  check(mid.vis === 'visible' && mid.stale && mid.w === w0, 'barra mantida durante o cálculo e tabuleiro do mesmo tamanho: ' + JSON.stringify(mid) + ' ' + w0);
+  await pb.waitForFunction(() => !document.getElementById('evalBar').classList.contains('stale'), null, { timeout: 60000 });
   await pb.click('#tPlay');
-  check(await pb.evaluate(() => document.getElementById('evalBar').hidden), 'barra escondida fora do Estudo');
+  const w1 = await pb.evaluate(() => document.getElementById('board').getBoundingClientRect().width);
+  check(await pb.evaluate(() => document.getElementById('evalBar').style.visibility === 'hidden'), 'barra invisível fora do Estudo');
+  check(w1 === w0, `tabuleiro do mesmo tamanho entre abas: ${w0} e ${w1}`);
   await br.close();
   console.log('ok: teclado, leitor de tela, lance digitado, PGN colado, replay anotado e barra de vantagem');
 })();

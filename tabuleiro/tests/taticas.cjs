@@ -30,7 +30,7 @@ function check(cond, msg) { if (!cond) { console.error('FALHOU: ' + msg); proces
     if (await pg.isVisible('#promoPick')) await pg.click(`#promoPick button[data-promo="${(u[4] || 'q')}"]`);
     check((await pg.textContent('#tacStatus')).startsWith('Certo'), `${deck}: solução aceita (${u}): ` + await pg.textContent('#tacStatus'));
     check(await pg.evaluate(() => document.getElementById('arrow').innerHTML.length > 0), `${deck}: seta da solução`);
-    check(await pg.evaluate(() => document.getElementById('evalBar').hidden), `${deck}: sem barra de vantagem (não dá dica)`);
+    check(await pg.evaluate(() => document.getElementById('evalBar').style.visibility === 'hidden'), `${deck}: sem barra de vantagem (não dá dica)`);
     await pg.click('#tacNext');
     check((await pg.textContent('#tacStatus')).includes('ache o melhor lance'), `${deck}: próxima posição`);
   }

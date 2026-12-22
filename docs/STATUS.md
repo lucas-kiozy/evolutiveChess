@@ -1,6 +1,6 @@
 # Relatório de status do projeto
 
-**Última atualização:** 2026-12-22 (aba "Ache a tática" no tabuleiro)
+**Última atualização:** 2026-12-22 (barra de vantagem fixa no tabuleiro)
 **Atualizado por:** agente de documentação ([.claude/agents/documentador.md](../.claude/agents/documentador.md))
 
 Este relatório é atualizado depois de cada alteração concluída no repositório. Itens de PRs ainda em revisão aparecem como `[~]` e só passam a `[x]` quando o PR é mergeado no `main`.
@@ -69,6 +69,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 | 2026-12-22 | Tabuleiro: colar um PGN no Estudo (cabeçalho `[FEN]` opcional; comentários, variantes e NAGs ignorados; avisa o primeiro lance ilegal) | 6 | [PR #59](https://github.com/lucas-kiozy/evolutiveChess/pull/59) |
 | 2026-12-22 | Tabuleiro: as 80 partidas contra o Stockfish anotadas pelo Stockfish 16 a 100 mil nós por posição (`tools/anotar_partidas.py`); no replay, barra de vantagem, seta com o melhor lance do Stockfish, marcas `?!`/`?`/`??` pelos limiares do Lichess e gráfico de avaliação clicável. Nas 60 partidas da medição de rating, a Luna fez 198 imprecisões, 47 erros e 24 erros graves em 3.619 lances | 6 | [PR #60](https://github.com/lucas-kiozy/evolutiveChess/pull/60) |
 | 2026-12-22 | Tabuleiro: aba "Ache a tática" com três baralhos: 77 erros da Luna contra o Stockfish (a solução é o lance do Stockfish), 389 problemas do Lichess (1 de cada 4 da suíte de desenvolvimento, com filtro por rating) e as 300 posições da WAC; lance por clique, teclado ou digitado, ver solução, tentar de novo, placar e "Abrir no Estudo" (`tools/taticas_tabuleiro.py`, teste `tabuleiro/tests/taticas.cjs`) | 6 | [PR #61](https://github.com/lucas-kiozy/evolutiveChess/pull/61) |
+| 2026-12-22 | Tabuleiro: a barra de vantagem não some mais entre os lances (pedido do Lucas). Ela sempre ocupa o mesmo lugar, então o tabuleiro não muda de tamanho entre lances nem entre abas, e mantém a avaliação anterior, esmaecida, até a nova chegar | 6 | este PR |
 
 ---
 
