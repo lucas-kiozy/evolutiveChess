@@ -75,18 +75,62 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   check(errs.length === 0, 'erros na página (Jogar): ' + errs.join('; '));
   // PGN colado no Estudo (S6.9): cabeçalhos, comentários, variantes e NAGs ignorados
   const pp = await br.newPage({ viewport: { width: 1300, height: 900 } });
+  const errsP = []; pp.on('pageerror', e => errsP.push(e.message));
   await pp.goto(URL); await pp.click('#tStudy');
-  await pp.click('.pgnBox summary');
-  await pp.fill('#sPgn', '[Event "x"]\n[White "A"]\n1. e4 {abertura} e5 (1... c5 2. Nf3) 2. Nf3 $1 Nc6 3. Bb5 a6 4. O-O 1-0');
-  await pp.click('#sLoadPgn');
-  check(await pieceAt(pp, 'g1') === 'wK' && await pieceAt(pp, 'a6') === 'bP' && await pieceAt(pp, 'b5') === 'wB', 'PGN colado');
-  check((await pp.textContent('#pgnStatus')).includes('7 meios-lances'), 'status do PGN: ' + await pp.textContent('#pgnStatus'));
-  await pp.fill('#sPgn', '[FEN "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"]\n1. Ra8#');
-  await pp.click('#sLoadPgn');
+  const imp = async (pg, txt) => {
+    if (!(await pg.evaluate(() => document.getElementById('importBox').open))) await pg.click('#importBox summary');
+    await pg.fill('#sImport', txt); await pg.click('#sLoad');
+  };
+  const nav = pg => pg.textContent('#nLbl');
+  check(await pp.isVisible('#studyCtl') && await pp.isDisabled('#nPrev') && await pp.isDisabled('#nNext'), 'setas visíveis e desligadas sem lances');
+  await imp(pp, '[Event "x"]\n[White "A"]\n1. e4 {abertura} e5 (1... c5 2. Nf3) 2. Nf3 $1 Nc6 3. Bb5 a6 4. O-O 1-0');
+  check((await pp.textContent('#importStatus')).includes('7 meios-lances'), 'status do PGN: ' + await pp.textContent('#importStatus'));
+  check(await nav(pp) === '0/7' && await pieceAt(pp, 'e2') === 'wP', 'PGN abre no início: ' + await nav(pp));
+  await pp.click('#nEnd');
+  check(await pieceAt(pp, 'g1') === 'wK' && await pieceAt(pp, 'a6') === 'bP' && await pieceAt(pp, 'b5') === 'wB' && await pp.isDisabled('#nNext'), 'PGN colado, no fim');
+  // Setas abaixo do tabuleiro, lista clicável, slider e teclado chegam a qualquer lance sem apagar os outros
+  await pp.click('#nPrev'); await pp.click('#nPrev');
+  check(await nav(pp) === '5/7' && await pieceAt(pp, 'a6') === '' && await pp.locator('#studyMoves .mv').count() === 7, 'voltar dois lances: ' + await nav(pp));
+  check(await pp.textContent('#studyMoves .cur') === 'Bb5', 'lance atual marcado na lista');
+  await pp.click('#nNext');
+  check(await nav(pp) === '6/7' && await pieceAt(pp, 'a6') === 'bP', 'avançar um lance');
+  await pp.click('#studyMoves .mv >> nth=2');
+  check(await nav(pp) === '3/7' && await pieceAt(pp, 'f3') === 'wN' && await pieceAt(pp, 'c6') === '', 'toque na lista vai ao lance');
+  await pp.evaluate(() => document.activeElement.blur()); await pp.keyboard.press('ArrowRight');
+  check(await nav(pp) === '4/7', 'seta do teclado avança');
+  await pp.evaluate(() => { const s = document.getElementById('nSlider'); s.value = 1; s.dispatchEvent(new Event('input')); });
+  check(await nav(pp) === '1/7', 'slider');
+  // Repetir o lance da partida só avança; outro lance abre uma variante, e dá para voltar à partida
+  await pp.fill('#studySan', 'e5'); await pp.press('#studySan', 'Enter');
+  check(await nav(pp) === '2/7' && !(await pp.isVisible('#sBackGame')), 'repetir o lance da partida');
+  await pp.fill('#studySan', 'd4'); await pp.press('#studySan', 'Enter');
+  check(await nav(pp) === '3/3' && await pp.isVisible('#sBackGame'), 'variante: ' + await nav(pp));
+  await pp.click('#sBackGame');
+  check(await nav(pp) === '2/7' && await pieceAt(pp, 'd4') === '' && !(await pp.isVisible('#sBackGame')), 'volta à partida: ' + await nav(pp));
+  // Passar pela montagem sem mudar nada mantém a partida
+  await pp.click('#sEdit'); await pp.click('#sAnalyze');
+  check(await nav(pp) === '2/7', 'partida mantida depois de abrir a montagem: ' + await nav(pp));
+  await imp(pp, '[FEN "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"]\n1. Ra8#');
+  await pp.click('#nEnd');
   check(await pieceAt(pp, 'a8') === 'wR', 'PGN com [FEN]');
-  await pp.fill('#sPgn', '1. e4 e5 2. Ke3');
-  await pp.click('#sLoadPgn');
-  check((await pp.textContent('#pgnStatus')).includes('Lance 2 não reconhecido'), 'PGN ilegal avisado');
+  await imp(pp, '1. e4 e5 2. Ke3');
+  check((await pp.textContent('#importStatus')).includes('Lance 2 não reconhecido') && await pieceAt(pp, 'a8') === 'wR', 'PGN ilegal avisado sem perder a partida aberta');
+  // FEN pelo mesmo campo
+  await imp(pp, '7k/8/8/8/8/8/4p3/K7 b - - 0 1');
+  check(await pieceAt(pp, 'e2') === 'bP' && await nav(pp) === '0/0' && await pp.isVisible('#studySan'), 'FEN pelo mesmo campo');
+  await imp(pp, '7k/8/8/8/8/8/4p3/K8 b - - 0 1');
+  check((await pp.textContent('#importStatus')).includes('não é um FEN válido'), 'FEN inválido avisado');
+  await imp(pp, 'k6K/8/8/8/8/8/8/K7 w - - 0 1');
+  check(await pp.isVisible('#palette') && await pp.isVisible('#valBox .problems'), 'FEN com problemas abre a montagem');
+  await imp(pp, 'bom dia');
+  check((await pp.textContent('#importStatus')).includes('Não reconheci'), 'texto qualquer avisado');
+  check(errsP.length === 0, 'erros na importação: ' + errsP.join('; '));
+  // No celular as setas cabem numa linha só, logo abaixo do tabuleiro, sem rolagem lateral
+  const pc = await br.newPage({ viewport: { width: 360, height: 780 } });
+  await pc.goto(URL); await imp(pc, '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6');
+  const cel = await pc.evaluate(() => { const y = id => Math.round(document.getElementById(id).getBoundingClientRect().top), n = document.getElementById('nEnd').getBoundingClientRect(), b = document.getElementById('board').getBoundingClientRect();
+    return { linha: y('nStart') === y('nEnd'), vis: b.top >= 0 && n.bottom <= innerHeight, larg: document.documentElement.scrollWidth <= innerWidth, h: n.height }; });
+  check(cel.linha && cel.vis && cel.larg && cel.h >= 40, 'setas no celular: ' + JSON.stringify(cel));
 
   // Replay anotado pelo Stockfish (S6.2): barra, seta, marcas na lista e gráfico clicável
   const pr = await br.newPage({ viewport: { width: 1300, height: 1000 } });
@@ -105,7 +149,7 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   // Barra de vantagem (S6.3): aparece com a sugestão do Estudo e some fora dele
   const pb = await br.newPage({ viewport: { width: 1300, height: 900 } });
   await pb.goto(URL); await pb.click('#tStudy');
-  await pb.fill('#sFen', '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1'); await pb.click('#sLoadFen'); await pb.click('#sAnalyze');
+  await imp(pb, '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1');
   if (!(await pb.isChecked('#chkHint'))) await pb.check('#chkHint');
   await pb.waitForFunction(() => document.getElementById('evalBar').style.visibility === 'visible', null, { timeout: 60000 });
   const bar = await pb.evaluate(() => [document.getElementById('evalBar').getAttribute('aria-label'), document.querySelector('#evalBar .fill').style.height]);
@@ -122,5 +166,5 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   check(await pb.evaluate(() => document.getElementById('evalBar').style.visibility === 'hidden'), 'barra invisível fora do Estudo');
   check(w1 === w0, `tabuleiro do mesmo tamanho entre abas: ${w0} e ${w1}`);
   await br.close();
-  console.log('ok: teclado, leitor de tela, lance digitado, PGN colado, replay anotado e barra de vantagem');
+  console.log('ok: teclado, leitor de tela, lance digitado, PGN e FEN importados, setas do Estudo, replay anotado e barra de vantagem');
 })();

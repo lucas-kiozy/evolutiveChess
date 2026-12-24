@@ -71,9 +71,9 @@ async function playUntilPromotion(pg, flipped) {
   const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(URL);
   await pg.click('#tStudy');
-  await pg.fill('#sFen', '7k/8/8/8/8/8/4p3/K7 b - - 0 1');
-  await pg.click('#sLoadFen');
-  await pg.click('#sAnalyze');
+  await pg.click('#importBox summary');
+  await pg.fill('#sImport', '7k/8/8/8/8/8/4p3/K7 b - - 0 1');
+  await pg.click('#sLoad');
   await clickMove(pg, 'e2e1');
   const st = await picker(pg);
   check(st.visible && st.btns.length === 4, '[Estudo] o seletor de promoção não apareceu');
