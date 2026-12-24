@@ -1,5 +1,5 @@
 // Teste de navegador: guardar e retomar, "Rever partida", barra de vantagem sem avaliação de outra posição,
-// en passant da FEN importada, seta em "Tentar de novo" e contraste das marcas (avaliação de design e UX de 2026-12-24).
+// en passant da FEN importada, seta da tática e contraste das marcas (avaliação de design e UX de 2026-12-24).
 // Uso: node tabuleiro/tests/retomar.cjs  (precisa do pacote "playwright" com Chromium instalado)
 const path = require('path');
 const { chromium } = require('playwright');
@@ -99,15 +99,14 @@ const TESTS = {
   async taticas(pg) {
     await pg.goto(URL); await pg.tap('#tTac');
     const errar = async () => {
-      const u = await pg.evaluate(() => __tab.tac.b.legalMoves().find(m => !m.promo && !__tab.tac.pos.bm.includes(m.uci)).uci);
+      const u = await pg.evaluate(() => __tab.tac.b.legalMoves().find(m => !m.promo && ![...__tab.tac.pos.bm, ...(__tab.tac.pos.ok || [])].includes(m.uci)).uci);
       await mv(pg, u.slice(0, 2), u.slice(2, 4));
     };
     const seta = () => pg.evaluate(() => document.getElementById('arrow').innerHTML.length > 0);
     await pg.tap('#tacSolve'); check(await seta(), 'ver solução mostra a seta');
-    await errar(); await pg.tap('#tacRetry'); check(!(await seta()), '"Tentar de novo" esconde a seta');
-    await pg.tap('#tacNext'); await errar();
+    await pg.tap('#tacNext'); await errar(); check(!(await seta()), 'errar não entrega a seta');
     const antes = await pg.evaluate(() => [__tab.tac.pos.fen, __tab.tac.k, document.getElementById('tacStatus').textContent, document.getElementById('tacScore').textContent]);
-    check(antes[3].includes('0 de 1'), 'placar: ' + antes[3]);
+    check(antes[3].includes('0 de 2'), 'placar: ' + antes[3]);
     await pg.reload();
     const depois = await pg.evaluate(() => [__tab.tac.pos.fen, __tab.tac.k, document.getElementById('tacStatus').textContent, document.getElementById('tacScore').textContent]);
     check(JSON.stringify(antes) === JSON.stringify(depois), 'tática retomada: ' + JSON.stringify([antes, depois]));

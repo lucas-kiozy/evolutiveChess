@@ -105,10 +105,9 @@ const TESTS = {
     await mv(pg, 'a1', 'a8'); check(await pg.isHidden('#hintLine') && (await text(pg, '#studyStatus')).includes('xeque-mate'), 'sem sugestão depois do mate');
     await pg.tap('#tTac'); check(await pg.isHidden('#hintLine') && await pg.isHidden('#studyStatus'), 'estado do Estudo não vaza para outra aba');
     const cls = () => pg.evaluate(() => document.getElementById('tacStatus').className);
-    const u = await pg.evaluate(() => __tab.tac.b.legalMoves().find(m => !m.promo && !__tab.tac.pos.bm.includes(m.uci)).uci);
+    const u = await pg.evaluate(() => __tab.tac.b.legalMoves().find(m => !m.promo && ![...__tab.tac.pos.bm, ...(__tab.tac.pos.ok || [])].includes(m.uci)).uci);
     await mv(pg, u.slice(0, 2), u.slice(2, 4)); check(await cls() === 'status bad', 'erro em vermelho: ' + await cls());
     await pg.reload(); check(await cls() === 'status bad', 'erro em vermelho depois de recarregar');
-    await pg.tap('#tacRetry'); check(await cls() === 'status', 'cor neutra ao tentar de novo');
     const v = await pg.evaluate(() => __tab.tac.pos.bm[0]);
     await mv(pg, v.slice(0, 2), v.slice(2, 4)); if (await pg.isVisible('#promoPick')) await pg.tap(`#promoPick button[data-promo="${v[4]}"]`);
     check(await cls() === 'status ok', 'acerto em verde');
@@ -116,7 +115,7 @@ const TESTS = {
     await pg.tap('#tSf'); check((await text(pg, '#sfStatus')).startsWith('Início da partida'), 'início: ' + await text(pg, '#sfStatus'));
     for (let i = 0; i < 60 && !(await pg.locator('#moveList .nag.b').count()); i++) await pg.selectOption('#selSf', String(i));
     await pg.tap('#moveList .mv:has(.nag.b) >> nth=0');
-    check(/^\d+[.…] \S+: erro grave · Stockfish ([+−]\d|mate)/.test(await text(pg, '#sfStatus')), 'erro grave no estado: ' + await text(pg, '#sfStatus'));
+    check(/^\d+[.…] \S+: erro grave\. Melhor era \S+ · Stockfish ([+−]\d|mate)/.test(await text(pg, '#sfStatus')), 'erro grave no estado: ' + await text(pg, '#sfStatus'));
   },
 };
 

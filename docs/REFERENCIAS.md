@@ -55,6 +55,11 @@ Base científica e técnica das escolhas do projeto. Artigos revisados por pares
 - **Glickman, M. E. (1999).** Parameter estimation in large dynamic paired comparison experiments. *Journal of the Royal Statistical Society: Series C (Applied Statistics)*, 48(3), 377–394.
   Sistema Glicko, que inclui o desvio do rating (incerteza). O Lichess usa a variante Glicko-2, descrita por Glickman em nota técnica (não revisada por pares): <http://www.glicko.net/glicko/glicko2.pdf>.
 
+## Treino de táticas no tabuleiro
+
+- **Cepeda, N. J., Vul, E., Rohrer, D., Wixted, J. T., & Pashler, H. (2008).** Spacing effects in learning: A temporal ridgeline of optimal retention. *Psychological Science*, 19(11), 1095–1102.
+  Espaçar a revisão melhora a retenção, e o intervalo ideal cresce com o prazo em que se quer lembrar. Base para repetir as táticas erradas em dias e semanas; os números 3, 7 e 21 são uma escolha nossa, não do estudo, que não tratou de xadrez.
+
 ## Fontes técnicas (não revisadas por pares)
 
 - **Chess Programming Wiki — Perft Results:** <https://www.chessprogramming.org/Perft_Results>. Contagens de referência de nós por profundidade, usadas para validar o gerador de lances.

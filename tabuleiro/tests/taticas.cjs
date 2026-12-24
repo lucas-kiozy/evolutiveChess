@@ -20,11 +20,11 @@ function check(cond, msg) { if (!cond) { console.error('FALHOU: ' + msg); proces
   for (const deck of ['luna', 'lichess', 'wac']) {
     await pg.selectOption('#selDeck', deck);
     // Lance errado primeiro (um legal que não está em bm), depois a solução pelos cliques
-    const p = await pg.evaluate(() => ({ bm: __tab.tac.pos.bm, wrong: __tab.tac.b.legalMoves().find(m => !__tab.tac.pos.bm.includes(m.uci)).uci }));
+    const p = await pg.evaluate(() => ({ bm: __tab.tac.pos.bm, wrong: __tab.tac.b.legalMoves().find(m => ![...__tab.tac.pos.bm, ...(__tab.tac.pos.ok || [])].includes(m.uci)).uci }));
     await pg.click(`#board .sq[data-sq="${sq(p.wrong.slice(0, 2))}"]`); await pg.click(`#board .sq[data-sq="${sq(p.wrong.slice(2, 4))}"]`);
     if (await pg.isVisible('#promoPick')) await pg.click('#promoPick button');
-    check((await pg.textContent('#tacStatus')).includes('não é a solução'), `${deck}: lance errado avisado`);
-    await pg.click('#tacRetry');
+    check((await pg.textContent('#tacStatus')).includes('Tente de novo'), `${deck}: lance errado avisado`);
+    await pg.waitForFunction(() => __tab.tac.state === 'solve' && !__tab.tac.b.stack.length); // a peça volta sozinha
     const u = p.bm[0];
     await pg.click(`#board .sq[data-sq="${sq(u.slice(0, 2))}"]`); await pg.click(`#board .sq[data-sq="${sq(u.slice(2, 4))}"]`);
     if (await pg.isVisible('#promoPick')) await pg.click(`#promoPick button[data-promo="${(u[4] || 'q')}"]`);
