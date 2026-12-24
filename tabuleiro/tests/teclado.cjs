@@ -18,9 +18,7 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
     const errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(URL);
     await pg.click('#tStudy');
-    await pg.click('#sStart');
-    await pg.click('#sAnalyze');
-    if (flipped) await pg.click('#sFlip');
+    if (flipped) await pg.click('#bFlip');
     const tag = flipped ? ' (girado)' : '';
 
     // Estrutura: 8 linhas com 8 casas, uma só casa no Tab, rótulos em português
