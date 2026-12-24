@@ -70,7 +70,10 @@ header p { margin: 6px 0 0; color: var(--muted); max-width: 70ch }
 .sanIn { width: 9em }
 .evalChart svg { display: block; width: 100%; height: 90px; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; background: #403d39 }
 .mv .nag { margin-left: 1px; font-weight: 700 } .nag.i { color: #56b4e9 } .nag.m { color: #e69f00 } .nag.b { color: #d55e00 }
-.pgnBox textarea { width: 100%; box-sizing: border-box; font: 12px/1.4 var(--f-mono); margin: 6px 0 }
+.importBox { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px }
+.importBox summary { cursor: pointer; font-weight: 600 }
+#studyCtl button { min-width: 44px; min-height: 40px } #studyCtl .ply { min-width: 5ch } #studyCtl { flex-wrap: nowrap } #studyCtl input { flex: 1 1 40px; width: 40px; min-width: 0 }
+.importBox textarea { color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; width: 100%; box-sizing: border-box; font: 12px/1.4 var(--f-mono); margin: 6px 0 }
 /* Peças cburnett (Colin M.L. Burnett, GPLv2+), as mesmas do Lichess */
 .pc { position: absolute; inset: 0; z-index: 1; background-size: cover; background-repeat: no-repeat }
 .pc.wK { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgdmlld0JveD0iMCAwIDQ1IDQ1Ij48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjEuNSI+PHBhdGggc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTIyLjUgMTEuNjNWNk0yMCA4aDUiLz48cGF0aCBmaWxsPSIjZmZmIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTIyLjUgMjVzNC41LTcuNSAzLTEwLjVjMCAwLTEtMi41LTMtMi41cy0zIDIuNS0zIDIuNWMtMS41IDMgMyAxMC41IDMgMTAuNSIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xMS41IDM3YzUuNSAzLjUgMTUuNSAzLjUgMjEgMHYtN3M5LTQuNSA2LTEwLjVjLTQtNi41LTEzLjUtMy41LTE2IDRWMjd2LTMuNWMtMy41LTcuNS0xMy0xMC41LTE2LTQtMyA2IDUgMTAgNSAxMHoiLz48cGF0aCBkPSJNMTEuNSAzMGM1LjUtMyAxNS41LTMgMjEgMG0tMjEgMy41YzUuNS0zIDE1LjUtMyAyMSAwbS0yMSAzLjVjNS41LTMgMTUuNS0zIDIxIDAiLz48L2c+PC9zdmc+") }
@@ -162,7 +165,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
 .seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink) }
 .problems { margin: 0; padding-left: 18px; color: var(--loss); font-size: 14px }
 .ok { color: var(--win); font-size: 14px; font-weight: 600 }
-.fenrow input { flex: 1 1 220px; min-width: 0; font: 13px var(--f-mono); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px }
 .sugg { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px }
 .sugg .big { font: 700 20px/1.2 var(--f-display) }
 .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; vertical-align: -2px; margin-right: 4px }
@@ -196,6 +198,14 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
         <span class="ply" id="plyLbl"></span>
         <label class="note" for="speed">Velocidade</label>
         <select id="speed"><option value="1200">lenta</option><option value="650" selected>normal</option><option value="250">rápida</option></select>
+      </div>
+      <div class="controls" id="studyCtl" role="group" aria-label="Navegar pelos lances" hidden>
+        <button id="nStart" aria-label="Início">⏮︎</button>
+        <button id="nPrev" aria-label="Lance anterior">◀︎</button>
+        <button id="nNext" aria-label="Próximo lance">▶︎</button>
+        <button id="nEnd" aria-label="Fim">⏭︎</button>
+        <input type="range" id="nSlider" min="0" max="0" value="0" aria-label="Posição na partida">
+        <span class="ply" id="nLbl"></span>
       </div>
       <div class="controls">
         <button id="bFlip">Girar tabuleiro</button>
@@ -298,11 +308,12 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
           <input type="checkbox" id="chkHint" checked><label for="chkHint">Luna sugere o próximo lance</label>
         </div>
         <div class="sugg" id="hintBox" aria-live="polite" hidden></div>
-        <details class="pgnBox">
-          <summary>Colar PGN</summary>
-          <textarea id="sPgn" rows="4" spellcheck="false" aria-label="PGN da partida" placeholder="1. e4 e5 2. Nf3 Nc6 …"></textarea>
-          <button id="sLoadPgn">Carregar PGN</button> <span class="note" id="pgnStatus" aria-live="polite"></span>
+        <details class="importBox" id="importBox">
+          <summary>Importar PGN ou FEN</summary>
+          <textarea id="sImport" rows="4" spellcheck="false" aria-label="PGN da partida ou FEN da posição" placeholder="Cole aqui a partida (PGN) ou a posição (FEN)"></textarea>
+          <button id="sLoad">Carregar</button>
         </details>
+        <div class="note" id="importStatus" aria-live="polite"></div>
         <div id="editBox" class="pane" style="padding:0">
           <div class="palette" id="palette"></div>
           <div class="row">
@@ -319,10 +330,9 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
           <div class="row">
             <button id="sStart">Posição inicial</button>
             <button id="sClear">Limpar tabuleiro</button>
+            <button id="sCopySetup">Copiar FEN</button>
           </div>
-          <div class="row fenrow">
-            <label for="sFen">FEN</label><input id="sFen" spellcheck="false" aria-label="FEN da posição"><button id="sLoadFen">Carregar</button>
-          </div>
+          <div class="note" id="setupStatus" aria-live="polite"></div>
           <div id="valBox"></div>
         </div>
         <div id="anaBox" class="pane" style="padding:0" hidden>
@@ -332,8 +342,8 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
           <div class="status" id="studyStatus" aria-live="polite"></div>
           <div class="moves" id="studyMoves"></div>
           <div class="row">
-            <button id="sUndo">Voltar lance</button>
-            <button id="sReset">Voltar à posição montada</button>
+            <button id="sBackGame" hidden>Voltar à partida importada</button>
+            <button id="sReset">Apagar os lances</button>
           </div>
           <div class="row">
             <button id="sCopyPgn">Copiar PGN</button>
@@ -1394,7 +1404,9 @@ fillSf();
 $('selSf').onchange = e => loadGame(fromSf(sfList()[+e.target.value]));
 $('selSfSet').onchange = () => { fillSf(); stop(); loadGame(fromSf(sfList()[+$('selSf').value])); };
 document.addEventListener('keydown', e => {
-  if (!isReplay() || /INPUT|SELECT/.test(e.target.tagName)) return;
+  if (e.defaultPrevented || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (mode === 'study') { if (e.key === 'ArrowLeft') studyGo(studyPly() - 1); else if (e.key === 'ArrowRight') studyGo(studyPly() + 1); return; }
+  if (!isReplay()) return;
   if (e.key === 'ArrowLeft') { stop(); go(cur - 1); } else if (e.key === 'ArrowRight') { stop(); go(cur + 1); }
 });
 $('bFlip').onclick = () => { flipped = !flipped; isReplay() ? go(cur) : mode === 'study' ? renderStudy() : mode === 'tactic' ? renderTactic() : renderPlay(); };
@@ -1679,7 +1691,7 @@ function setMode(m) {
   const prev = mode; mode = m;
   $('tSf').setAttribute('aria-selected', m === 'sf'); $('tPlay').setAttribute('aria-selected', m === 'play'); $('tStudy').setAttribute('aria-selected', m === 'study'); $('tTac').setAttribute('aria-selected', m === 'tactic');
   $('pSf').hidden = m !== 'sf'; $('pPlay').hidden = m !== 'play'; $('pStudy').hidden = m !== 'study'; $('pTac').hidden = m !== 'tactic';
-  $('pGame').hidden = m !== 'sf'; $('replayCtl').hidden = m !== 'sf';
+  $('pGame').hidden = m !== 'sf'; $('replayCtl').hidden = m !== 'sf'; $('studyCtl').hidden = m !== 'study';
   if (prev === 'study' && m !== 'study') stopHint();
   stop();
   if (m === 'sf' && prev !== 'sf') loadGame(fromSf(sfList()[+$('selSf').value]));
@@ -1708,7 +1720,9 @@ function drawArrow(a) {
     `<polygon points="${x2 - ux * .08},${y2 - uy * .08} ${hx + px},${hy + py} ${hx - px},${hy - py}" fill="#15781b" fill-opacity=".8"/>`;
 }
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-const study = { setup: new Board(START_FEN), b: null, sans: [], edit: true, tool: 'move', pick: -1, sel: -1, flipped: false, hint: null, hintKey: '', worker: null, job: 0 };
+const study = { setup: new Board(START_FEN), b: null, line: [], sans: [], game: null, hints: new Map(), edit: true, tool: 'move', pick: -1, sel: -1, flipped: false, hint: null, hintKey: '', worker: null, job: 0 };
+// study.line/sans guardam a linha inteira e o lance atual é study.b.stack.length: voltar não apaga nada.
+// study.game é a partida importada, para voltar a ela depois de testar outro lance.
 const TOOLS = ['K', 'Q', 'R', 'B', 'N', 'P'];
 (function palette() {
   const box = $('palette');
@@ -1749,7 +1763,6 @@ function refreshSetup() {
   const b = study.setup;
   b.turn = +$('sTurn').value; b.ep = -1; b.half = 0; b.full = 1; b.stack = [];
   syncCastling(); b.keys = [b.key()];
-  $('sFen').value = b.fen();
 }
 function studyBoard() { return study.edit ? study.setup : study.b; }
 function studyValid() { return !setupProblems(study.setup).length; }
@@ -1757,6 +1770,7 @@ function renderStudy() {
   if (mode !== 'study') return;
   study.flipped = flipped;
   const edit = study.edit, b = studyBoard();
+  study.hint = study.hints.get(hintKey()) || study.hint; // posição já calculada: não pensa de novo
   $('sEdit').setAttribute('aria-pressed', edit); $('sAnalyze').setAttribute('aria-pressed', !edit);
   $('editBox').hidden = !edit; $('anaBox').hidden = edit;
   const probs = setupProblems(study.setup);
@@ -1769,6 +1783,7 @@ function renderStudy() {
   const showHint = $('chkHint').checked && study.hint && study.hint.key === hintKey();
   draw(b, { last: !edit && b.stack.length ? b.stack[b.stack.length - 1].m : null, sel, targets, clickable: edit || !over, arrow: showHint && study.hint.line.length ? study.hint.line[0] : null });
   setPlayers();
+  renderNav();
   if (edit) {
     const v = $('valBox');
     if (probs.length) v.innerHTML = '<ul class="problems">' + probs.map(x => `<li>${x}</li>`).join('') + '</ul>';
@@ -1782,13 +1797,19 @@ function renderStudy() {
     else st.textContent = (b.inCheck() ? 'Xeque! ' : '') + `Vez das ${b.turn === 1 ? 'brancas' : 'pretas'}.`;
     const ml = $('studyMoves'); ml.innerHTML = '';
     const blackFirst = study.setup.turn === -1;
+    const ply = b.stack.length, off = blackFirst ? 1 : 0;
     const sans = blackFirst ? ['…', ...study.sans] : study.sans;
     sans.forEach((s, i) => {
       if (i % 2 === 0) { const n = document.createElement('span'); n.className = 'n'; n.textContent = (i / 2 + 1) + '.'; ml.appendChild(n); }
-      const m = document.createElement('span'); m.className = 'mv' + (i === sans.length - 1 && study.sans.length ? ' cur' : ''); m.textContent = s; ml.appendChild(m);
+      const m = document.createElement('span'), at = i + 1 - off; m.textContent = s; ml.appendChild(m);
+      if (!at) return;
+      m.className = 'mv' + (at === ply ? ' cur' : ''); m.tabIndex = 0; if (at === ply) m.setAttribute('aria-current', 'true');
+      m.onclick = () => studyGo(at);
+      m.onkeydown = e => { if (e.key === 'Enter') studyGo(at); };
     });
-    ml.scrollTop = ml.scrollHeight;
-    $('sUndo').disabled = !study.sans.length;
+    const el = ml.querySelector('.cur'); ml.scrollTop = el ? el.offsetTop - ml.offsetTop - 60 : 0;
+    $('sReset').disabled = !study.line.length;
+    $('sBackGame').hidden = !study.game || sameLine(study.game.line, study.line) === study.game.line.length;
   }
   renderHint();
 }
@@ -1802,9 +1823,41 @@ function editClick(s) {
   // Uma peça nova numa casa de origem não devolve o roque sozinha: só se a caixa for marcada
   refreshSetup(); renderStudy();
 }
+// Repetir o próximo lance da linha só avança; outro lance troca a continuação dali em diante
 function studyMove(m) {
-  study.sans.push(study.b.san(m)); study.b.push(m); study.sel = -1; renderStudy();
+  const n = study.b.stack.length;
+  if (!study.line[n] || study.line[n].uci !== m.uci) {
+    study.line = [...study.line.slice(0, n), m]; study.sans = [...study.sans.slice(0, n), study.b.san(m)];
+  }
+  study.b.push(m); study.sel = -1; renderStudy();
 }
+function sameLine(a, b) { let i = 0; while (i < a.length && i < b.length && a[i].uci === b[i].uci) i++; return i; }
+function studyGo(i) {
+  if (study.edit) return;
+  const b = study.b, to = Math.max(0, Math.min(i, study.line.length));
+  if (to === b.stack.length) return;
+  closePromo();
+  while (b.stack.length > to) b.pop();
+  while (b.stack.length < to) b.push(study.line[b.stack.length]);
+  study.sel = -1; renderStudy();
+}
+const studyPly = () => (study.edit ? 0 : study.b.stack.length);
+function renderNav() {
+  const n = study.edit ? 0 : study.line.length, i = studyPly();
+  $('nStart').disabled = $('nPrev').disabled = i === 0;
+  $('nNext').disabled = $('nEnd').disabled = i === n;
+  $('nSlider').max = n; $('nSlider').value = i; $('nSlider').disabled = !n;
+  $('nLbl').textContent = `${i}/${n}`;
+}
+$('nStart').onclick = () => studyGo(0);
+$('nPrev').onclick = () => studyGo(studyPly() - 1);
+$('nNext').onclick = () => studyGo(studyPly() + 1);
+$('nEnd').onclick = () => studyGo(study.line.length);
+$('nSlider').oninput = e => studyGo(+e.target.value);
+$('sBackGame').onclick = () => {
+  const g = study.game, at = Math.min(sameLine(g.line, study.line), study.b.stack.length);
+  studyGo(at); study.line = g.line; study.sans = g.sans; renderStudy();
+};
 boardEl.addEventListener('click', e => {
   if (mode !== 'study') return;
   const el = e.target.closest('.sq'); if (!el) return;
@@ -1838,25 +1891,45 @@ function pgnMoves(text) {
     .map(t => t.replace(/^\d+\.+/, '')).filter(t => t && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t));
   return { fen, toks };
 }
-function loadPgn() {
-  const { fen, toks } = pgnMoves($('sPgn').value);
-  let b; try { b = new Board(fen); } catch (e) { $('pgnStatus').textContent = 'FEN do PGN inválida.'; return; }
-  const ms = [];
+function loadPgn(text) {
+  const { fen, toks } = pgnMoves(text), say = s => { $('importStatus').textContent = s; };
+  let b; try { b = new Board(fen); } catch (e) { say('FEN do PGN inválida.'); return false; }
+  const line = [], sans = [];
   for (let i = 0; i < toks.length; i++) {
     const m = parseTyped(b, toks[i]);
-    if (!m) { $('pgnStatus').textContent = `Lance ${Math.floor(i / 2) + 1} não reconhecido ou ilegal: ${toks[i]}`; return; }
-    ms.push(m); b.push(m);
+    if (!m) { say(i ? `Lance ${Math.floor(i / 2) + 1} não reconhecido ou ilegal: ${toks[i]}` : `Não reconheci um PGN nem um FEN nesse texto (parei em "${toks[i]}").`); return false; }
+    line.push(m); sans.push(b.san(m)); b.push(m);
   }
+  if (!line.length) { say('Nenhum lance encontrado no texto.'); return false; }
   loadSetup(fen); startAnalysis();
-  for (const m of ms) { study.sans.push(study.b.san(m)); study.b.push(m); }
-  study.sel = -1; renderStudy();
-  $('pgnStatus').textContent = `PGN carregado: ${ms.length} meios-lances.`;
+  if (study.edit) { say('A posição inicial do PGN não é válida.'); return false; }
+  study.line = line; study.sans = sans; study.game = { line, sans }; renderStudy();
+  say(`Partida carregada: ${line.length} meios-lances. Use as setas abaixo do tabuleiro ou toque num lance da lista.`);
+  return true;
 }
-$('sLoadPgn').onclick = loadPgn;
+const FEN_RE = /^([pnbrqkPNBRQK1-8]{1,8}\/){7}[pnbrqkPNBRQK1-8]{1,8}(\s+[wb](\s+(-|[KQkq]{1,4})(\s+(-|[a-h][36])(\s+\d+\s+\d+)?)?)?)?$/;
+function loadFen(f) {
+  if (!FEN_RE.test(f) || f.split(/\s+/)[0].split('/').some(r => [...r].reduce((a, ch) => a + (/\d/.test(ch) ? +ch : 1), 0) !== 8)) {
+    $('importStatus').textContent = 'Esse texto não é um FEN válido.'; return false;
+  }
+  loadSetup(f.split(/\s+/).length === 1 ? f + ' w - - 0 1' : f); startAnalysis();
+  $('importStatus').textContent = study.edit ? 'FEN carregado, mas a posição tem problemas: veja abaixo.' : 'Posição carregada. Para mudar as peças, use "Montar posição".';
+  return true;
+}
+// Um campo só para os dois formatos: sete barras no primeiro trecho é FEN, o resto é PGN
+$('sLoad').onclick = () => {
+  const text = $('sImport').value.trim();
+  if (!text) { $('importStatus').textContent = 'Cole um PGN ou um FEN primeiro.'; return; }
+  const ok = text.split(/\s+/)[0].split('/').length === 8 ? loadFen(text) : loadPgn(text);
+  if (ok) { $('importBox').open = false; $('board').scrollIntoView({ block: 'nearest' }); }
+};
 function startAnalysis() {
   if (!studyValid()) return;
-  const b = new Board(study.setup.fen());
-  study.b = b; study.sans = []; study.sel = -1; study.edit = false; study.pick = -1;
+  const fen = study.setup.fen();
+  // Voltar da montagem sem mudar nada mantém os lances
+  if (study.b && study.root === fen) { study.edit = false; study.sel = study.pick = -1; renderStudy(); return; }
+  study.root = fen; study.b = new Board(fen); study.line = []; study.sans = []; study.game = null;
+  study.sel = -1; study.edit = false; study.pick = -1;
   renderStudy();
 }
 $('sEdit').onclick = () => { study.edit = true; study.sel = -1; renderStudy(); };
@@ -1866,22 +1939,15 @@ $('sTurn').onchange = () => { refreshSetup(); renderStudy(); };
 for (const k of 'KQkq') $('c' + k).onchange = () => { refreshSetup(); renderStudy(); };
 $('sStart').onclick = () => { loadSetup(START_FEN); };
 $('sClear').onclick = () => { loadSetup('8/8/8/8/8/8/8/8 w - - 0 1'); };
-$('sLoadFen').onclick = () => {
-  const f = $('sFen').value.trim();
-  if (!/^([pnbrqkPNBRQK1-8]{1,8}\/){7}[pnbrqkPNBRQK1-8]{1,8}(\s+[wb](\s+(-|[KQkq]{1,4})(\s+(-|[a-h][36])(\s+\d+\s+\d+)?)?)?)?$/.test(f) || f.split(/\s+/)[0].split('/').some(r => [...r].reduce((a, ch) => a + (/\d/.test(ch) ? +ch : 1), 0) !== 8)) {
-    $('valBox').innerHTML = '<ul class="problems"><li>Esse texto não é um FEN válido.</li></ul>'; return;
-  }
-  loadSetup(f.split(/\s+/).length === 1 ? f + ' w - - 0 1' : f);
-};
 function loadSetup(fen) {
   const b = new Board(fen);
-  study.setup = b; study.pick = -1;
+  study.setup = b; study.pick = study.sel = -1; study.edit = true; study.root = '';
   $('sTurn').value = b.turn;
   for (const k of 'KQkq') $('c' + k).checked = b.castling.includes(k);
   refreshSetup(); renderStudy();
 }
-$('sUndo').onclick = () => { if (study.b.stack.length) { study.b.pop(); study.sans.pop(); study.sel = -1; renderStudy(); } };
-$('sReset').onclick = startAnalysis;
+$('sReset').onclick = () => { study.root = ''; startAnalysis(); };
+$('sCopySetup').onclick = () => copyText(study.setup.fen(), 'setupStatus');
 
 // ---------- exportar (S6.9 da revisão de 2026-12-21) ----------
 function pgnText(sans, startFen, white, black, result) {
@@ -1936,7 +2002,7 @@ function lunaLine(b, depth, genes) {
   for (let i = 0; i < moves.length; i++) b.pop();
   return { line, sans, score: s.lastScore, turn: b.turn, ms: Date.now() - t0, reached };
 }
-function stopHint() { if (study.cancel) { study.cancel(); study.cancel = null; } study.job++; }
+function stopHint() { if (study.cancel) { study.cancel(); study.cancel = null; } study.pending = ''; study.job++; }
 const hintDepth = () => 'oficial';
 function requestHint() {
   if (mode !== 'study' || !$('chkHint').checked) return;
@@ -1949,7 +2015,10 @@ function requestHint() {
   const root = study.edit ? b : study.setup;
   const msg = { kind: 'line', fen: root.fen(), moves: study.edit ? [] : b.stack.map(u => u.m.uci), depth, genes: DATA.best.genes, job };
   study.pending = key; study.since = Date.now();
-  study.cancel = runLuna(msg, r => { if (r.job !== study.job) return; study.cancel = null; study.pending = ''; study.hint = { ...r, depth, key }; renderStudy(); });
+  // Espera um instante antes de calcular: passar rápido pelos lances não abre uma busca para cada um
+  let stopRun = null;
+  const wait = setTimeout(() => { stopRun = runLuna(msg, r => { if (r.job !== study.job) return; study.cancel = null; study.pending = ''; study.hint = { ...r, depth, key }; study.hints.set(key, study.hint); renderStudy(); }); }, 200);
+  study.cancel = () => { clearTimeout(wait); if (stopRun) stopRun(); };
 }
 function renderHint() {
   const box = $('hintBox');
@@ -1969,6 +2038,7 @@ function renderHint() {
     box.innerHTML = `<div class="status"><span class="spin" aria-hidden="true"></span> A Luna está pensando… <span id="thinkSec">${Math.floor((Date.now() - (study.since || Date.now())) / 1000)}</span> s</div><div class="note">${hintDepth() === 'oficial' ? 'Pensando como nas partidas oficiais, até 20 s.' : `Olhando ${hintDepth()} lances à frente.`}</div>`;
     return;
   }
+  if (study.pending) stopHint(); // busca de outra posição, por onde só passamos
   const white = h.turn === 1 ? h.score : -h.score;
   let ev;
   if (Math.abs(h.score) >= MATE_SCORE - MAX_PLY) { const n = Math.ceil((MATE_SCORE - Math.abs(h.score)) / 2); ev = `${white > 0 ? 'brancas' : 'pretas'} dão mate em ${n}`; }
