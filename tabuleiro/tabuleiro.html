@@ -19,7 +19,8 @@
   --sq-dark: #b58863;
   --hl: rgba(155, 199, 0, .41);
   --check: rgba(255, 0, 0, 1);
-  --dot: rgba(20, 85, 30, .5);
+  --dot: rgba(20, 85, 30, .7);
+  --field: #7c8a96; /* borda dos campos: 3:1 com o painel (WCAG 1.4.11) */
   --sel: rgba(20, 85, 30, .5);
   --win: #2f7d4f;
   --loss: #b2423a;
@@ -57,14 +58,21 @@ header h1 { font: 700 clamp(26px, 4vw, 36px)/1.1 var(--f-display); margin: 0; te
 .sq.last::before { content: ""; position: absolute; inset: 0; background: var(--hl) }
 .sq.chk::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, var(--check) 0%, rgba(231, 0, 0, 1) 25%, rgba(169, 0, 0, 0) 89%, rgba(158, 0, 0, 0) 100%) }
 .sq.sel::before { content: ""; position: absolute; inset: 0; background: var(--sel) }
-.sq.tgt::after { content: ""; position: absolute; width: 26%; height: 26%; border-radius: 50%; background: var(--dot) }
+.sq.tgt::after { content: ""; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: var(--dot) }
 .sq.tgt.cap::after { inset: 0; width: auto; height: auto; border-radius: 0; background: radial-gradient(transparent 0%, transparent 79%, var(--dot) 80%) }
+.sq.d.tgt:not(.cap)::after { box-shadow: 0 0 0 1.5px rgba(240, 217, 181, .8) }
 .sq.click { cursor: pointer }
+/* Peça que dá para arrastar: o dedo sobre ela move a peça, não a página */
+.sq.grab { touch-action: none }
+.sq.moving, .sq.dragging { overflow: visible } .sq.moving .pc { z-index: 2 }
+.sq.dragging { cursor: grabbing } .sq.dragging .pc { z-index: 4; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .4)) }
+.sq.over { box-shadow: inset 0 0 0 4px var(--dot) }
 .board > [role=row] { display: contents }
 .frameRow { display: flex; gap: 6px; align-items: stretch; min-width: 0 }
 .frameRow > .frame { flex: 1; min-width: 0 }
 .evalbar { position: relative; width: 16px; flex: none; border-radius: 3px; overflow: hidden; background: #403d39; box-shadow: 0 1px 3px rgba(0, 0, 0, .35) }
 .evalbar .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #f4f4f2; transition: height .35s ease }
+.evalbar { outline: 1px solid var(--muted); outline-offset: -1px } .evalbar.empty { background: transparent; box-shadow: none; opacity: .5 } .evalbar.empty > * { display: none }
 .evalbar.stale { opacity: .55 }
 .evalbar.flip .fill { bottom: auto; top: 0 }
 .evalbar .num { position: absolute; left: 0; right: 0; text-align: center; font: 600 9px/1 var(--f-mono); writing-mode: vertical-rl; transform: rotate(180deg); bottom: 4px; color: #403d39 }
@@ -72,9 +80,15 @@ header h1 { font: 700 clamp(26px, 4vw, 36px)/1.1 var(--f-display); margin: 0; te
 .evalbar.flip .num { bottom: auto; top: 4px } .evalbar.flip.neg .num { top: auto; bottom: 4px }
 @media (prefers-reduced-motion: reduce) { .evalbar .fill { transition: none } }
 .sq:focus-visible { outline: 3px solid #2563eb; outline-offset: -3px; z-index: 2 }
-.sanIn { width: 9em }
+.sanIn { width: 9em; min-height: 44px; font: 16px var(--f-mono); color: var(--fg); background: var(--panel); border: 1px solid var(--field); border-radius: 6px; padding: 6px 10px }
+.evalChart { position: relative } .evalChart i { position: absolute; width: 8px; height: 8px; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none }
 .evalChart svg { display: block; width: 100%; height: 90px; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; background: #403d39 }
 .mv .nag { margin-left: 1px; font-weight: 700 } .nag.i { color: var(--nag-i) } .nag.m { color: var(--nag-m) } .nag.b { color: var(--nag-b) } .mv.cur .nag { color: inherit }
+/* Texto técnico recolhido */
+.more summary, .about summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--muted); padding: 10px 0 } .more[open] { display: grid; gap: 10px } .more:not([open]) { margin-block: -6px }
+.about summary { font-size: 16px; color: var(--fg); padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px } .about summary span { font-weight: 400; color: var(--muted) }
+.about[open] summary { margin-bottom: 12px }
+#importStatus.bad { color: var(--loss); font-weight: 600 } #importStatus.bad::before { content: "✗ " }
 .importBox { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px }
 .importBox summary { cursor: pointer; font-weight: 600 }
 /* Linha de estado e barra de ações sob o tabuleiro */
@@ -107,12 +121,12 @@ header h1 { font: 700 clamp(26px, 4vw, 36px)/1.1 var(--f-display); margin: 0; te
 .pc.bB { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48ZyBmaWxsPSIjMDAwIiBzdHJva2UtbGluZWNhcD0iYnV0dCI+PHBhdGggZD0iTTkgMzZjMy40LTEgMTAuMS40IDEzLjUtMiAzLjQgMi40IDEwLjEgMSAxMy41IDIgMCAwIDEuNi41IDMgMi0uNyAxLTEuNiAxLTMgLjUtMy40LTEtMTAuMS41LTEzLjUtMS0zLjQgMS41LTEwLjEgMC0xMy41IDEtMS40LjUtMi4zLjUtMy0uNSAxLjQtMiAzLTIgMy0yeiIvPjxwYXRoIGQ9Ik0xNSAzMmMyLjUgMi41IDEyLjUgMi41IDE1IDAgLjUtMS41IDAtMiAwLTIgMC0yLjUtMi41LTQtMi41LTQgNS41LTEuNSA2LTExLjUtNS0xNS41LTExIDQtMTAuNSAxNC01IDE1LjUgMCAwLTIuNSAxLjUtMi41IDQgMCAwLS41LjUgMCAyeiIvPjxwYXRoIGQ9Ik0yNSA4YTIuNSAyLjUgMCAxIDEtNSAwIDIuNSAyLjUgMCAxIDEgNSAweiIvPjwvZz48cGF0aCBzdHJva2U9IiNlY2VjZWMiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGQ9Ik0xNy41IDI2aDEwTTE1IDMwaDE1bS03LjUtMTQuNXY1TTIwIDE4aDUiLz48L2c+PC9zdmc+") }
 .pc.bN { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMjIgMTBjMTAuNSAxIDE2LjUgOCAxNiAyOUgxNWMwLTkgMTAtNi41IDgtMjEiLz48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMjQgMThjLjM4IDIuOTEtNS41NSA3LjM3LTggOS0zIDItMi44MiA0LjM0LTUgNC0xLjA0LS45NCAxLjQxLTMuMDQgMC0zLTEgMCAuMTkgMS4yMy0xIDItMSAwLTQgMS00LTQgMC0yIDYtMTIgNi0xMnMxLjg5LTEuOSAyLTMuNWMtLjczLTEtLjUtMi0uNS0zIDEtMSAzIDIuNSAzIDIuNWgycy43OC0yIDIuNS0zYzEgMCAxIDMgMSAzIi8+PHBhdGggZmlsbD0iI2VjZWNlYyIgc3Ryb2tlPSIjZWNlY2VjIiBkPSJNOS41IDI1LjVhLjUuNSAwIDEgMS0xIDAgLjUuNSAwIDEgMSAxIDBtNS40My05Ljc1YS41IDEuNSAzMCAxIDEtLjg2LS41LjUgMS41IDMwIDEgMSAuODYuNSIvPjxwYXRoIGZpbGw9IiNlY2VjZWMiIHN0cm9rZT0ibm9uZSIgZD0ibTI0LjU1IDEwLjQtLjQ1IDEuNDUuNS4xNWMzLjE1IDEgNS42NSAyLjQ5IDcuOSA2Ljc1UzM1Ljc1IDI5LjA2IDM1LjI1IDM5bC0uMDUuNWgyLjI1bC4wNS0uNWMuNS0xMC4wNi0uODgtMTYuODUtMy4yNS0yMS4zNHMtNS43OS02LjY0LTkuMTktNy4xNnoiLz48L2c+PC9zdmc+") }
 .pc.bP { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxwYXRoIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2Utd2lkdGg9IjEuNSIgZD0iTTIyLjUgOWE0IDQgMCAwIDAtMy4yMiA2LjM4IDYuNDggNi40OCAwIDAgMC0uODcgMTAuNjVjLTMgMS4wNi03LjQxIDUuNTUtNy40MSAxMy40N2gyM2MwLTcuOTItNC40MS0xMi40MS03LjQxLTEzLjQ3YTYuNDYgNi40NiAwIDAgMC0uODctMTAuNjVBNC4wMSA0LjAxIDAgMCAwIDIyLjUgOXoiLz48L3N2Zz4=") }
-.coord { position: absolute; font: 600 clamp(8px, 2vw, 11px)/1 var(--f-body); z-index: 2; pointer-events: none }
-.coord.f { left: 3px; bottom: 2px } .coord.r { right: 3px; top: 3px }
-.sq.l .coord { color: var(--sq-dark) } .sq.d .coord { color: var(--sq-light) }
+.coord { position: absolute; font: 700 clamp(10px, 2.2vw, 12px)/1 var(--f-body); color: #3b2410; z-index: 2; pointer-events: none }
+.coord.f { left: 2px; bottom: 1px } .coord.r { right: 2px; top: 1px }
 
 .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
-button, select { font: 600 14px var(--f-body); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer }
+button, select { font: 600 14px var(--f-body); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; min-height: 44px }
+select { border-color: var(--field) }
 @media (hover: hover) { button:hover { border-color: var(--accent) } }
 button:focus-visible, select:focus-visible, input:focus-visible, .mv:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
@@ -128,6 +142,7 @@ select { max-width: 100%; text-overflow: ellipsis }
 .pane { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0 }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
 .row label { font-size: 13px; color: var(--muted) }
+.row label:has(input), .row input[type=checkbox] + label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; color: var(--fg) }
 .row select { flex: 1 1 160px; min-width: 0 }
 .result { display: grid; gap: 4px }
 .result .big { font: 700 22px/1.2 var(--f-display) }
@@ -137,7 +152,10 @@ select { max-width: 100%; text-overflow: ellipsis }
 .moves { font: 14px/1.9 var(--f-mono); max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: grid; grid-template-columns: 4ch 1fr 1fr; column-gap: 6px; align-content: start }
 .moves .n { color: var(--muted) }
 .mv { cursor: pointer; border-radius: 4px; padding: 0 4px; justify-self: start }
-.mv:hover { background: var(--line) }
+@media (hover: hover) { .mv:not(.cur):hover { background: var(--line) } }
+@media (pointer: coarse) { .moves { line-height: 1.3; max-height: 320px } .moves .n, .mv { padding: 10px 6px } }
+@media (hover: none) { .kbd { display: none } }
+.moves:empty { display: none }
 .mv.cur { background: var(--accent); color: var(--accent-ink) }
 .mv.chk { font-weight: 600 }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
@@ -155,6 +173,7 @@ h2 { font: 700 18px var(--f-display); margin: 0 }
 .legend i { display: inline-block; width: 12px; height: 3px; vertical-align: middle; margin-right: 5px }
 .tbl { overflow-x: auto }
 table { border-collapse: collapse; width: 100%; font-size: 14px }
+tr.grp th { padding-top: 14px; color: var(--fg); text-transform: none; letter-spacing: 0; font-size: 14px }
 td, th { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left }
 td.num { font-family: var(--f-mono); text-align: right; font-variant-numeric: tabular-nums }
 th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em }
@@ -163,19 +182,19 @@ button.danger { color: var(--loss); border-color: var(--loss) }
 button.danger.armed { background: var(--loss); color: var(--panel) }
 .score { font-size: 14px; color: var(--muted) }
 .score b { color: var(--fg); font-family: var(--f-mono); font-variant-numeric: tabular-nums }
-input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0 }
+input[type=checkbox] { accent-color: var(--accent); width: 20px; height: 20px; margin: 0 }
 .credit { max-width: 1120px; margin: 20px auto 0; font-size: 13px; color: var(--muted) }
 .credit a { color: var(--accent) }
 .frame { position: relative }
-/* Aviso de fim de partida sobre o tabuleiro (xeque-mate em destaque) */
-.endBanner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; pointer-events: none; text-align: center; background: var(--panel); color: var(--fg); border: 3px solid var(--accent); border-radius: 12px; padding: 14px 22px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); max-width: 86%; display: grid; gap: 2px }
-.endBanner .title { font: 700 clamp(24px, 5vw, 34px)/1.1 var(--f-display) }
-.endBanner .who { font: 600 clamp(15px, 2.6vw, 18px)/1.3 var(--f-body) }
-.endBanner.mate { border-color: var(--loss) }
+/* Fim de partida: faixa na borda mais longe do rei em mate; some sozinha, e o resultado fica na linha de estado */
+.endBanner { position: absolute; left: 0; right: 0; top: 0; z-index: 4; cursor: pointer; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 12px; padding: 8px 12px; background: var(--panel); color: var(--fg); box-shadow: 0 0 16px rgba(0, 0, 0, .4) }
+.endBanner.low { top: auto; bottom: 0 }
+.endBanner .title { font: 700 22px/1.2 var(--f-display); white-space: nowrap }
+.endBanner .who { font: 600 15px/1.3 var(--f-body) }
 .endBanner.mate .title { color: var(--loss) }
 .arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3 }
 .palette { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 420px }
-.palette button { aspect-ratio: 1; padding: 0; position: relative; background: var(--sq-light); min-width: 0 }
+.palette button { aspect-ratio: 1; min-height: 0; padding: 0; position: relative; background: var(--sq-light); min-width: 0 }
 .palette button.dk { background: var(--sq-dark) }
 .palette button[aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: 1px }
 .palette .tool { font: 600 clamp(11px, 2.4vw, 13px)/1.1 var(--f-body); background: var(--panel); color: var(--fg) }
@@ -192,7 +211,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
 .errs { flex-wrap: nowrap; justify-content: space-between } .errs button { flex: 0 1 auto } .errs .note { text-align: center }
 .sugg .line { font: 14px var(--f-mono); color: var(--muted) }
 .promoPick { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, .45) }
-.promoPick button { position: absolute; width: 12.5%; height: 12.5%; padding: 0; border: 0; border-radius: 50%; background: var(--sq-light); box-shadow: 0 2px 8px rgba(0, 0, 0, .5); cursor: pointer }
+.promoPick button { position: absolute; width: 12.5%; height: 12.5%; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--sq-light); box-shadow: 0 2px 8px rgba(0, 0, 0, .5); cursor: pointer }
 .promoPick button:hover, .promoPick button:focus-visible { border-radius: 4px; background: #fff; outline: 3px solid var(--accent); outline-offset: -3px }
 
 </style>
@@ -212,7 +231,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
   <div class="main">
     <div class="boardcol">
       <div class="player" id="topPlayer"></div>
-      <div class="frameRow"><div class="evalbar" id="evalBar" role="img" style="visibility: hidden"><div class="fill"></div><span class="num" aria-hidden="true"></span></div><div class="frame"><div class="board" id="board" role="grid" aria-label="Tabuleiro"></div><svg class="arrow" id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="endBanner" id="endBanner" role="status" hidden></div><div class="promoPick" id="promoPick" role="dialog" aria-label="Escolha a peça da promoção" hidden></div></div></div>
+      <div class="frameRow"><div class="evalbar empty" id="evalBar" role="img" ><div class="fill"></div><span class="num" aria-hidden="true"></span></div><div class="frame"><div class="board" id="board" role="grid" aria-label="Tabuleiro"></div><svg class="arrow" id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="endBanner" id="endBanner" role="status" hidden></div><div class="promoPick" id="promoPick" role="dialog" aria-label="Escolha a peça da promoção" hidden></div></div></div>
       <div class="player" id="botPlayer"></div>
       <!-- Linha de estado: uma por aba, sempre no mesmo lugar, colada no tabuleiro -->
       <div class="statusLine">
@@ -290,7 +309,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
         </div>
         <div class="sugg" id="tacInfo" aria-live="polite"></div>
         <div class="row">
-          <label for="tacSan">Lance</label><input id="tacSan" class="sanIn" spellcheck="false" autocomplete="off" placeholder="ex.: Nf3" aria-describedby="tacStatus"><button id="tacSanGo">Jogar</button>
+          <label for="tacSan">Lance</label><input id="tacSan" class="sanIn" spellcheck="false" autocomplete="off" placeholder="ex.: Cf3" aria-describedby="tacStatus"><button id="tacSanGo">Jogar</button>
         </div>
         <div class="row"><button id="tacToStudy">Abrir no Estudo</button></div>
         <p class="note" id="tacScore"></p>
@@ -309,7 +328,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
           <select id="speed"><option value="1200">lenta</option><option value="650" selected>normal</option><option value="250">rápida</option></select>
         </div>
         <div class="stats" id="sfStats"></div>
-        <p class="note" id="sfNote"></p>
+        <details class="more"><summary>Como foi medido</summary><p class="note" id="sfNote"></p></details>
       </div>
 
       <div class="pane" id="pGame">
@@ -317,7 +336,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
         <div class="moves" id="moveList"></div>
         <div id="evalChart" class="evalChart" hidden></div>
         <p class="note" id="annNote" hidden></p>
-        <p class="note">Setas ← → do teclado também avançam e voltam.</p>
+        <p class="note kbd">Setas ← → do teclado também avançam e voltam.</p>
       </div>
 
       <div class="pane" id="pPlay" hidden>
@@ -327,7 +346,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
         </div>
         <div class="row">
           <label for="selDepth">Força da Luna</label>
-          <select id="selDepth"><option value="sched" selected>como nas partidas oficiais: até 20 s por lance (até 5 lances de 40 s)</option><option value="4">profundidade 4 fixa</option><option value="3">profundidade 3 fixa (mais rápida)</option><option value="2">profundidade 2 fixa</option></select>
+          <select id="selDepth"><option value="sched" selected>máxima (até 20 s por lance)</option><option value="4">média (profundidade 4)</option><option value="3">fraca e rápida (profundidade 3)</option><option value="2">bem fraca (profundidade 2)</option></select>
         </div>
         <div class="row">
           <button id="bResign" class="danger">Desistir</button>
@@ -336,13 +355,18 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
           <button id="bToStudy">Abrir no Estudo</button>
         </div>
         <div class="row">
-          <label for="playSan">Lance</label><input id="playSan" class="sanIn" spellcheck="false" autocomplete="off" placeholder="ex.: Nf3" aria-describedby="playStatus"><button id="playSanGo">Jogar</button>
+          <label for="playSan">Lance</label><input id="playSan" class="sanIn" spellcheck="false" autocomplete="off" placeholder="ex.: Cf3" aria-describedby="playStatus"><button id="playSanGo">Jogar</button>
         </div>
-        <p class="note" id="lunaTime"></p>
         <div class="moves" id="playMoves"></div>
         <div class="score" id="scoreBox"></div>
-        <p class="note" id="lunaInfo"></p>
-        <p class="note">A Luna joga assim que termina de calcular, sem espera extra; o primeiro lance dela é instantâneo. Ela desiste quando a própria busca a vê 10 peões atrás (−1000 centipeões) ou levando mate em 3 lances seguidos dela, e só se não enxergar nenhum empate forçado. É o mesmo critério do bot do Lichess.</p>
+        <details class="more">
+          <summary>Como a Luna pensa</summary>
+          <p class="note" id="lunaTime"></p>
+          <p class="note">A Luna joga assim que termina de calcular; o primeiro lance dela é instantâneo. Na força máxima, até 5 lances por partida podem ir a 40 s.</p>
+          <p class="note">Ela desiste quando a própria busca a vê 10 peões atrás ou levando mate em 3 lances seguidos dela, e só se não enxergar nenhum empate forçado. É o mesmo critério do bot do Lichess.</p>
+          <p class="note">Pontos do placar: vitória +5, mais 1 de bônus se o adversário desistir; empate +2; derrota −1.</p>
+          <p class="note" id="lunaInfo"></p>
+        </details>
       </div>
       <div class="pane" id="pStudy" hidden>
         <div class="row">
@@ -376,7 +400,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
         </div>
         <div id="anaBox" class="pane" style="padding:0">
           <div class="row">
-            <label for="studySan">Lance</label><input id="studySan" class="sanIn" spellcheck="false" autocomplete="off" placeholder="ex.: Nf3" aria-describedby="studyStatus"><button id="studySanGo">Jogar</button>
+            <label for="studySan">Lance</label><input id="studySan" class="sanIn" spellcheck="false" autocomplete="off" placeholder="ex.: Cf3" aria-describedby="studyStatus"><button id="studySanGo">Jogar</button>
           </div>
           <div class="moves" id="studyMoves"></div>
           <div class="row">
@@ -388,11 +412,13 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
             <button id="sCopyFen">Copiar FEN</button>
           </div>
         </div>
-        <p class="note">A sugestão pensa como a Luna nas partidas oficiais: até 20 s, aprofundando enquanto o tempo deixa, com no mínimo 2 meios-lances até o lance 9, 4 do 10 ao 16 e 5 do 17 em diante. Os lances à frente são meios-lances: 5 são 3 dela e 2 do adversário, além das trocas que ela segue até o fim (quiescência) e dos xeques que ela estende. A linha esperada é a que a busca guardou como melhor para os dois lados. A sugestão vale tanto na edição da posição quanto ao mover as peças, para o lado que tem a vez. A avaliação é a da própria Luna, em peões: ela conta um empate como um pouco pior que zero para quem está pensando (o gene contempt).</p>
+        <details class="more"><summary>Como funciona a sugestão</summary><p class="note">A sugestão pensa como a Luna nas partidas oficiais: até 20 s, aprofundando enquanto o tempo deixa, com no mínimo 2 meios-lances até o lance 9, 4 do 10 ao 16 e 5 do 17 em diante. Os lances à frente são meios-lances: 5 são 3 dela e 2 do adversário, além das trocas que ela segue até o fim (quiescência) e dos xeques que ela estende. A linha esperada é a que a busca guardou como melhor para os dois lados. A sugestão vale tanto na edição da posição quanto ao mover as peças, para o lado que tem a vez. A avaliação é a da própria Luna, em peões: ela conta um empate como um pouco pior que zero para quem está pensando (o gene contempt).</p></details>
       </div>
     </div>
   </div>
 
+  <details class="about" id="about">
+  <summary>Sobre a Luna <span id="aboutLine"></span></summary>
   <div class="lower">
     <div class="card chart">
       <h2>Evolução da Luna oficial</h2>
@@ -406,6 +432,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
       <div class="tbl"><table id="genes"></table></div>
     </div>
   </div>
+  </details>
 </div>
 
 <div class="undoBar" id="undoBar" role="status" hidden><span id="undoMsg"></span><button id="undoGo">Desfazer</button></div>
@@ -1158,26 +1185,123 @@ const $ = id => document.getElementById(id);
 // Texto da linha de estado; ``kind``: 'ok', 'bad', 'busy' ou nada
 function setStatus(id, text, kind) { const el = $(id); el.textContent = text; el.className = 'status' + (kind ? ' ' + kind : ''); }
 const lunaName = () => DATA.best.version || DATA.best.id;
+const lunaTitle = (v = lunaName()) => 'Luna ' + v.replace(/^luna-/, ''); // "luna-v7" vira "Luna v7"
+const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Os lances são guardados e exportados com as letras do PGN (N, B, R, Q, K) e mostrados com as do português
+const PT_LETTER = { N: 'C', B: 'B', R: 'T', Q: 'D', K: 'R' };
+const pt = san => san.replace(/[NBRQK]/g, c => PT_LETTER[c]);
 const boardEl = $('board');
 let flipped = false, mode = 'sf', stateReady = false; // stateReady: só guarda depois de retomar
 const isReplay = () => mode === 'sf';
 const SF = DATA.stockfish;
 
 // ---------- desenho do tabuleiro ----------
-// Aviso sobre o tabuleiro: xeque-mate em qualquer aba; nas outras terminações, só na aba Jogar
-function banner(title, who, mate) {
+// Faixa de fim de partida: xeque-mate em qualquer aba; nas outras terminações, só na aba Jogar. Aparece uma
+// vez por posição, some em 2,5 s ou ao toque, e fica na borda mais longe do rei que levou o mate.
+let bannerKey = '', bannerTimer = null;
+function banner(key, title, who, king) {
   const el = $('endBanner');
-  if (!title) { el.hidden = true; return; }
-  el.className = 'endBanner' + (mate ? ' mate' : '');
+  if (key && key === bannerKey) return;
+  bannerKey = key || ''; clearTimeout(bannerTimer);
+  el.hidden = !key; if (!key) return;
+  const low = king !== undefined && (flipped ? king >> 3 : 7 - (king >> 3)) < 4;
+  el.className = 'endBanner' + (king !== undefined ? ' mate' : '') + (low ? ' low' : '');
   el.innerHTML = `<div class="title">${title}</div>${who ? `<div class="who">${who}</div>` : ''}`;
-  el.hidden = false;
+  bannerTimer = setTimeout(() => { el.hidden = true; }, 2500);
 }
-function mateBanner(b, names) {
-  if (!b.inCheck() || b.legalMoves().length) return false;
-  const winner = -b.turn, side = winner === 1 ? 'brancas' : 'pretas';
-  banner('Xeque-mate!', names ? names(winner) : `Vitória das ${side}.`, true);
-  return true;
+$('endBanner').onclick = e => { e.stopPropagation(); $('endBanner').hidden = true; };
+// ``end``: [título, texto] de um fim que não é mate
+function endBanner(b, names, end) {
+  const key = mode + b.fen();
+  if (isMateNow(b)) { const winner = -b.turn; banner(key, 'Xeque-mate!', names ? names(winner) : `Vitória das ${winner === 1 ? 'brancas' : 'pretas'}.`, b.kingSq(b.turn)); }
+  else if (end) banner(key + end[0], ...end); else banner(null);
 }
+// ---------- animação ----------
+// A peça desliza da casa de onde saiu, comparando o desenho novo com o anterior. Só quando a diferença é a de um
+// lance (até 4 casas, o roque): saltos na partida e posições novas aparecem prontos.
+const MOVE_MS = 180;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let shown = null, slides = null, skipSlide = false;
+function findSlides(b) {
+  const key = mode + flipped, old = shown && shown.key === key ? shown.sq : null, same = old && b.sq.every((p, s) => p === old[s]);
+  shown = { key, sq: b.sq.slice() };
+  if (same) return; // redesenho da mesma posição: a animação em curso continua
+  slides = null;
+  if (!old || skipSlide || calm.matches) return;
+  const diff = []; for (let s = 0; s < 64; s++) if (old[s] !== b.sq[s]) diff.push(s);
+  if (diff.length > 4) return;
+  const moves = [];
+  for (const to of diff) { const p = b.sq[to], from = p && diff.find(s => old[s] === p && b.sq[s] !== p); if (p && from !== undefined && from !== to) moves.push([from, to]); }
+  slides = { at: performance.now(), moves };
+}
+const colRow = s => (flipped ? [7 - (s & 7), s >> 3] : [s & 7, 7 - (s >> 3)]);
+function playSlides() {
+  const past = slides ? performance.now() - slides.at : MOVE_MS;
+  if (past >= MOVE_MS) return;
+  for (const [from, to] of slides.moves) {
+    const el = sqEl(to), pc = el.querySelector('.pc'), [c0, r0] = colRow(from), [c1, r1] = colRow(to);
+    el.classList.add('moving');
+    const an = pc.animate([{ transform: `translate(${(c0 - c1) * 100}%, ${(r0 - r1) * 100}%)` }, { transform: 'none' }], { duration: MOVE_MS, easing: 'ease-out' });
+    an.currentTime = past; an.onfinish = () => el.classList.remove('moving');
+  }
+}
+// ---------- arrastar ----------
+// Complemento dos dois toques: a peça segue o dedo ou o mouse, e soltar numa casa possível faz o mesmo que tocar nela.
+const DRAG_PX = 8;
+let drag = null, dropped = false;
+const sqEl = s => boardEl.querySelector(`[data-sq="${s}"]`);
+function sqAt(x, y) {
+  const q = boardEl.getBoundingClientRect(), c = Math.floor((x - q.left) / q.width * 8), r = Math.floor((y - q.top) / q.height * 8);
+  return c < 0 || c > 7 || r < 0 || r > 7 ? -1 : flipped ? r * 8 + 7 - c : (7 - r) * 8 + c;
+}
+const canDrop = el => !!el && +el.dataset.sq !== drag.from && (el.classList.contains('tgt') || (mode === 'study' && study.edit));
+function showDrag() {
+  const el = sqEl(drag.from), pc = el && el.querySelector('.pc');
+  if (!pc || !el.classList.contains('grab')) { drag = null; return; }
+  const q = el.getBoundingClientRect(), over = sqEl(sqAt(drag.x, drag.y));
+  el.classList.add('dragging');
+  // No toque a peça cresce e sobe um pouco, para não sumir debaixo do dedo
+  pc.style.transform = `translate(${drag.x - q.left - q.width / 2}px, ${drag.y - q.top - q.height / 2 - (drag.touch ? q.height * .5 : 0)}px) scale(${drag.touch ? 1.5 : 1.1})`;
+  boardEl.querySelectorAll('.over').forEach(x => x.classList.remove('over'));
+  if (canDrop(over)) over.classList.add('over');
+}
+function endDrag() {
+  boardEl.querySelectorAll('.over, .dragging').forEach(x => { x.classList.remove('over', 'dragging'); const pc = x.querySelector('.pc'); if (pc) pc.style.transform = ''; });
+  drag = null;
+}
+boardEl.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button) return;
+  const el = e.target.closest('.sq.grab');
+  drag = el ? { id: e.pointerId, from: +el.dataset.sq, x0: e.clientX, y0: e.clientY, on: false, touch: e.pointerType === 'touch' } : null;
+  // Sem isto o Chrome trata o fim do arrasto como impulso de rolagem e engole o toque seguinte. Fica no próprio elemento
+  // tocado, porque o redesenho do começo do arrasto o tira do tabuleiro e os eventos de toque continuam indo só para ele.
+  if (drag && drag.touch) e.target.addEventListener('touchmove', t => { if (t.cancelable) t.preventDefault(); }, { passive: false });
+});
+boardEl.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!e.buttons) return endDrag(); // o botão foi solto fora do tabuleiro
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (!drag.on) {
+    if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < DRAG_PX) return;
+    const el = sqEl(drag.from); if (!el.classList.contains('grab')) { drag = null; return; }
+    boardEl.setPointerCapture(e.pointerId);
+    if (!el.classList.contains('sel')) { if (mode === 'study') study.pick = -1; el.click(); }
+    drag.on = true;
+  }
+  showDrag();
+});
+boardEl.addEventListener('pointerup', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.on) { drag = null; return; }
+  dropped = true; setTimeout(() => { dropped = false; }, 50);
+  const el = sqEl(sqAt(e.clientX, e.clientY)), ok = canDrop(el);
+  endDrag();
+  if (ok) { skipSlide = true; try { el.click(); } finally { skipSlide = false; } }
+});
+boardEl.addEventListener('pointercancel', endDrag);
+// O clique que o navegador gera ao soltar não conta como toque: nem numa casa, nem no seletor de promoção que acabou de abrir
+boardEl.parentNode.addEventListener('click', e => { if (dropped && e.isTrusted) e.stopImmediatePropagation(); }, true);
+boardEl.parentNode.addEventListener('pointerdown', () => { dropped = false; }, true);
 // Seletor de promoção sobre o tabuleiro: as 4 peças em coluna a partir da casa de destino, para dentro do tabuleiro.
 // Clicar fora ou apertar Esc cancela e o peão fica onde estava.
 let promoKey = null, promoFen = null;
@@ -1213,7 +1337,8 @@ function draw(b, opts = {}) {
   if (promoFen !== null && b.fen() + mode !== promoFen) closePromo();
   boardEl.innerHTML = '';
   if (mode !== 'study' && mode !== 'sf') setEvalBar(null);
-  if (!mateBanner(b, opts.names)) banner(null);
+  endBanner(b, opts.names, opts.end);
+  findSlides(b);
   drawArrow(opts.arrow || null);
   const ks = b.kingSq(b.turn), chkSq = ks >= 0 && b.inCheck() ? ks : -1;
   const hadFocus = boardEl.contains(document.activeElement) || boardFocusPending;
@@ -1231,18 +1356,27 @@ function draw(b, opts = {}) {
     if (opts.targets && opts.targets.has(s)) { d.classList.add('tgt'); if (b.sq[s]) d.classList.add('cap'); }
     if (opts.clickable) d.classList.add('click');
     const p = b.sq[s];
+    if (p && opts.clickable && (mode === 'study' && study.edit ? study.tool === 'move' : p * b.turn > 0)) d.classList.add('grab');
     if (p) { const sp = document.createElement('span'); sp.className = 'pc ' + (p > 0 ? 'w' : 'b') + SYM[Math.abs(p)]; sp.setAttribute('aria-hidden', 'true'); d.appendChild(sp); }
     // Leitor de tela e teclado (S6.10, WCAG 2.1.1 e 4.1.2): "e4, peão branco; destino possível"
     d.setAttribute('role', 'gridcell');
     d.setAttribute('aria-label', sqLabel(b, s, opts));
     if (opts.sel === s) d.setAttribute('aria-selected', 'true');
     d.tabIndex = s === focusSq ? 0 : -1;
-    // Coordenadas como no Lichess: colunas embaixo à esquerda, fileiras em cima à direita
+    // Coordenadas nos cantos do Lichess, num marrom só, com contraste de 4,6:1 ou mais nas duas casas
     if ((i >> 3) === 7) { const c = document.createElement('span'); c.className = 'coord f'; c.setAttribute('aria-hidden', 'true'); c.textContent = 'abcdefgh'[f]; d.appendChild(c); }
     if ((i & 7) === 7) { const c = document.createElement('span'); c.className = 'coord r'; c.setAttribute('aria-hidden', 'true'); c.textContent = r + 1; d.appendChild(c); }
     row.appendChild(d);
   }
   if (hadFocus) { const el = boardEl.querySelector('[data-sq="' + focusSq + '"]'); if (el) el.focus(); }
+  playSlides();
+  if (drag && drag.on) showDrag();
+}
+// "Esta torre não tem lances.", ou nada
+function stuckText(b, sel, targets) {
+  if (sel < 0 || !targets || targets.size) return '';
+  const [n, g] = PIECE_NAME[SYM[Math.abs(b.sq[sel])]];
+  return `Est${g === 'a' ? 'a' : 'e'} ${n} não tem lances agora.`;
 }
 
 // ---------- barra de vantagem (S6.3) ----------
@@ -1252,15 +1386,16 @@ function setEvalBar(cp, mateFor) {
   // ``mateFor``: mate em N (N > 0 brancas, N < 0 pretas); ``'#'`` = posição já de mate, com o
   // lado vencedor no sinal de ``cp``; ausente = sem mate.
   // A barra sempre ocupa o mesmo lugar (o tabuleiro não muda de tamanho entre lances nem entre
-  // abas); sem avaliação ela só fica invisível. Enquanto a avaliação nova não chega, a barra
+  // abas); sem avaliação fica só o contorno, e em Jogar e Táticas ela não aparece. Enquanto a avaliação nova não chega, a barra
   // mantém a anterior, esmaecida (``staleEvalBar``).
   const bar = $('evalBar');
-  if (cp === null || cp === undefined) { bar.style.visibility = 'hidden'; return; }
-  bar.classList.remove('stale');
+  const none = cp === null || cp === undefined;
+  bar.style.visibility = mode === 'study' || mode === 'sf' ? 'visible' : 'hidden';
+  bar.classList.toggle('empty', none); bar.classList.remove('stale');
+  if (none) { bar.setAttribute('aria-label', 'Vantagem: sem avaliação'); return; }
   const mate = mateFor !== undefined && mateFor !== null && mateFor !== 0;
   const white = mate ? (mateFor === '#' ? cp > 0 : mateFor > 0) : cp >= 0;
   const win = mate ? (white ? 100 : 0) : 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
-  bar.style.visibility = 'visible';
   bar.classList.toggle('flip', flipped);
   bar.classList.toggle('neg', win < 50);
   bar.querySelector('.fill').style.height = win.toFixed(1) + '%';
@@ -1302,13 +1437,29 @@ boardEl.addEventListener('keydown', e => {
   el.tabIndex = -1; to.tabIndex = 0; focusSq = r * 8 + f; to.focus();
 });
 boardEl.addEventListener('focusin', e => { const el = e.target.closest('.sq'); if (el) focusSq = +el.dataset.sq; });
-// Lance digitado em SAN ("Nf3", "exd5", "O-O", "e8=Q"); também aceita UCI ("g1f3")
-function parseTyped(b, text) {
-  const norm = x => x.replace(/[+#!?\s]/g, '').replace(/0/g, 'O').replace(/^[nrqk]/, c => c.toUpperCase()); // 'b' minúsculo é a coluna b, não o bispo
-  const t = norm(text);
-  if (!t) return null;
-  return b.legalMoves().find(m => norm(b.san(m)) === t || m.uci === text.trim().toLowerCase()) || null;
+// Lance escrito: "Cf3", "exd5", "O-O", "e8=D", com ou sem "x", "=", "+" e a casa de origem a mais ("Cgf3"), e também
+// casa a casa ("g1f3"). ``lang``: 'pt' (C B T D R) ou 'en' (N B R Q K). null se nenhum lance legal, ou mais de um, servir.
+const EN_LETTER = Object.fromEntries(Object.entries(PT_LETTER).map(([en, p]) => [p, en]));
+const MOVE_RE = /^([A-Z]?)([a-h]?)([1-8]?)([a-h][1-8])([A-Za-z]?)$/;
+const cleanMove = text => text.trim().replace(/\s*e\.?p\.?$/i, '').replace(/[+#!?\s=x:×.-]/g, '');
+function findMove(b, text, lang) {
+  const moves = b.legalMoves(), castle = text.replace(/[+#!?\s-]/g, '').replace(/0/g, 'O').toUpperCase();
+  if (castle === 'OO' || castle === 'OOO') return moves.find(m => Math.abs(b.sq[m.from]) === K && m.to - m.from === (castle === 'OO' ? 2 : -2)) || null;
+  const t = cleanMove(text).match(MOVE_RE); if (!t) return null;
+  const kind = c => FROM_SYM[((lang === 'pt' ? EN_LETTER[c.toUpperCase()] : c) || '?').toLowerCase()];
+  const piece = t[1] ? kind(t[1]) : t[2] && t[3] ? 0 : P, promo = t[5] ? kind(t[5]) : 0;
+  if (piece === undefined || promo === undefined) return null;
+  const to = sqIndex(t[4]), file = t[2] ? FILES.indexOf(t[2]) : piece === P ? to & 7 : -1;
+  const ms = moves.filter(m => m.to === to && (!piece || Math.abs(b.sq[m.from]) === piece) && (file < 0 || (m.from & 7) === file) && (!t[3] || (m.from >> 3) === +t[3] - 1) && (m.promo || 0) === promo);
+  return ms.length === 1 ? ms[0] : null;
 }
+// No campo valem as letras do português e, se não derem um lance legal, as do inglês; a primeira letra pode ser minúscula
+function parseTyped(b, text) {
+  const up = text.trim().replace(/^[a-z]/, c => c.toUpperCase());
+  for (const t of [text, up]) for (const lang of ['pt', 'en']) { const m = findMove(b, t, lang); if (m) return m; }
+  return null;
+}
+const typedError = text => (MOVE_RE.test(cleanMove(text)) || MOVE_RE.test(cleanMove(text).replace(/^[a-z]/, c => c.toUpperCase())) ? `${text.trim()} não é possível aqui.` : `Não entendi "${text.trim()}". Escreva como Cf3, exd5 ou O-O.`);
 
 // ---------- replay ----------
 let game = null, positions = [], lastMoves = [], cur = 0, timer = null;
@@ -1319,7 +1470,7 @@ function gameLabel(g) {
   return `${g.white_id} x ${g.black_id} · ${res} · ${how}`;
 }
 function fromSf(g) {
-  const lunaW = g.luna_color === 'white', sfName = `Stockfish 16 · nível ${g.opp_elo}`, luna = `Luna ${g.luna || SF.luna || lunaName()}`;
+  const lunaW = g.luna_color === 'white', sfName = `Stockfish 16 · nível ${g.opp_elo}`, luna = lunaTitle(g.luna || SF.luna || undefined);
   const kind = g.score === 1 ? ['win', 'vitória da Luna'] : g.score === 0 ? ['loss', 'derrota da Luna'] : ['draw', 'empate'];
   const res = g.result === '1/2-1/2' ? '½-½' : g.result;
   const moves = Math.ceil(g.plies / 2);
@@ -1351,16 +1502,15 @@ function renderAnnotation(G, judge) {
   const n = G.sfcp.length - 1, W = Math.max(n, 1);
   const y = cp => (50 - 50 * winChance(cp)).toFixed(2);
   let pts = '0,100 '; G.sfcp.forEach((cp, i) => { pts += `${i},${y(cp)} `; }); pts += `${n},100`;
-  const dots = judge.map((j, i) => j && j[1] !== 'i' ? `<circle cx="${i + 1}" cy="${y(G.sfcp[i + 1])}" r="${(W / 90).toFixed(2)}" fill="${j[1] === 'b' ? '#d55e00' : '#e69f00'}"/>` : '').join('');
+  // Pontos fora do SVG, que estica com a largura e os achataria
+  const dots = judge.map((j, i) => j && j[1] !== 'i' ? `<i style="left:${((i + 1) / W * 100).toFixed(2)}%;top:${y(G.sfcp[i + 1])}%;background:${j[1] === 'b' ? '#d55e00' : '#e69f00'}"></i>` : '').join('');
   box.innerHTML = `<svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" role="img" aria-label="Gráfico da avaliação do Stockfish ao longo da partida; clique para ir à posição">` +
     `<polygon points="${pts}" fill="#f4f4f2"/><line x1="0" y1="50" x2="${W}" y2="50" stroke="#888" stroke-width="1" vector-effect="non-scaling-stroke"/>` +
-    `${dots}<line class="curLine" x1="0" y1="0" x2="0" y2="100" stroke="#2563eb" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+    `<line class="curLine" x1="0" y1="0" x2="0" y2="100" stroke="#2563eb" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>${dots}`;
   box.hidden = false;
   box.querySelector('svg').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); stop(); go(Math.round((e.clientX - r.left) / r.width * n)); };
   const count = side => { const c = { i: 0, m: 0, b: 0 }; judge.forEach((j, i) => { if (j && (i % 2 === 0) === side) c[j[1]]++; }); const pl = (k, a, b) => `${k} ${k === 1 ? a : b}`; return `${pl(c.i, 'imprecisão', 'imprecisões')}, ${pl(c.m, 'erro', 'erros')} e ${pl(c.b, 'erro grave', 'erros graves')}`; };
-  const ann = SF.anotacao || {};
-  note.textContent = `Seta verde: melhor lance do Stockfish na posição. Seta laranja, nos erros: o que era melhor. Luna: ${count(G.lunaW)}; Stockfish: ${count(!G.lunaW)} ` +
-    `(análise do ${ann.motor || 'Stockfish'} a ${Math.round((ann.nos || 0) / 1000)} mil nós por posição, com os limiares do Lichess).`;
+  note.textContent = `Seta verde: melhor lance do Stockfish na posição. Seta laranja, nos erros: o que era melhor. Luna: ${count(G.lunaW)}; Stockfish: ${count(!G.lunaW)}.`;
   note.hidden = false;
 }
 function loadGame(G) {
@@ -1376,9 +1526,9 @@ function loadGame(G) {
   const ml = $('moveList'); ml.innerHTML = '';
   G.san.forEach((s, i) => {
     if (i % 2 === 0) { const n = document.createElement('span'); n.className = 'n'; n.textContent = (i / 2 + 1) + '.'; ml.appendChild(n); }
-    const m = document.createElement('span'); m.className = 'mv' + (/[+#]/.test(s) ? ' chk' : ''); m.textContent = s; m.tabIndex = 0; m.dataset.i = i + 1;
+    const m = document.createElement('span'); m.className = 'mv' + (/[+#]/.test(s) ? ' chk' : ''); m.textContent = pt(s); m.tabIndex = 0; m.dataset.i = i + 1;
     const j = judge[i];
-    if (j) { const t = document.createElement('span'); t.className = 'nag ' + j[1]; t.textContent = j[0]; t.title = j[2]; m.appendChild(t); m.setAttribute('aria-label', s + ', ' + j[2]); }
+    if (j) { const t = document.createElement('span'); t.className = 'nag ' + j[1]; t.textContent = j[0]; t.title = j[2]; m.appendChild(t); m.setAttribute('aria-label', pt(s) + ', ' + j[2]); }
     m.onclick = () => { stop(); go(i + 1); };
     m.onkeydown = e => { if (e.key === 'Enter') { stop(); go(i + 1); } };
     ml.appendChild(m);
@@ -1408,7 +1558,7 @@ function go(i) {
 function betterMove(i) {
   const u = i > 0 && game.sfbest && game.sfbest[i - 1]; if (!u || u === game.uci[i - 1]) return null;
   const b = positions[i - 1], m = b.legalMoves().find(x => x.uci === u);
-  return m ? { uci: u, san: b.san(m) } : null;
+  return m ? { uci: u, san: pt(b.san(m)) } : null;
 }
 const isError = i => i > 0 && !!game.judge[i - 1] && game.judge[i - 1][1] !== 'i';
 function errorPlies() { return positions.map((_, i) => i).filter(isError); }
@@ -1423,7 +1573,7 @@ $('eNext').onclick = () => { stop(); const i = errorPlies().find(x => x > cur); 
 // "11… e6: erro. Melhor era Nf6 · Stockfish +1.20"
 function renderSfStatus() {
   const j = cur && game.judge[cur - 1], better = j && betterMove(cur), cp = game.sfcp ? game.sfcp[cur] : null;
-  const move = cur ? `${Math.ceil(cur / 2)}${cur % 2 ? '.' : '…'} ${game.san[cur - 1]}${j ? ': ' + j[2] + (better ? `. Melhor era ${better.san}` : '') : ''}` : 'Início da partida';
+  const move = cur ? `${Math.ceil(cur / 2)}${cur % 2 ? '.' : '…'} ${pt(game.san[cur - 1])}${j ? ': ' + j[2] + (better ? `. Melhor era ${better.san}` : '') : ''}` : 'Início da partida';
   let ev = '';
   if (cp !== null) { const n = MATE_CP - Math.abs(cp); ev = ' · Stockfish ' + (n >= 500 ? (cp >= 0 ? '+' : '−') + (Math.abs(cp) / 100).toFixed(2) : n === 0 ? 'mate' : `mate em ${n}`); }
   setStatus('sfStatus', move + ev, j && j[1] !== 'i' ? 'bad' : '');
@@ -1431,8 +1581,9 @@ function renderSfStatus() {
 function setPlayers() {
   let w, bl;
   if (isReplay()) { w = `<b>${game.white}</b> brancas`; bl = `<b>${game.black}</b> pretas`; }
+  else if (mode === 'study' && !study.edit && study.game && study.game.head && study.game.head.white + study.game.head.black !== 'BrancasPretas') { w = `<b>${esc(study.game.head.white)}</b> brancas`; bl = `<b>${esc(study.game.head.black)}</b> pretas`; }
   else if (mode === 'study' || mode === 'tactic') { w = '<b>Brancas</b>'; bl = '<b>Pretas</b>'; }
-  else { const you = play.side; const L = `<b>Luna ${lunaName()}</b>`, Y = '<b>Você</b>'; w = (you === 1 || you === 0 ? Y : L) + ' brancas'; bl = (you === -1 || you === 0 ? Y : L) + ' pretas'; }
+  else { const you = play.side; const L = `<b>${lunaTitle()}</b>`, Y = '<b>Você</b>'; w = (you === 1 || you === 0 ? Y : L) + ' brancas'; bl = (you === -1 || you === 0 ? Y : L) + ' pretas'; }
   $('topPlayer').innerHTML = (flipped ? w : bl);
   $('botPlayer').innerHTML = (flipped ? bl : w);
 }
@@ -1453,7 +1604,7 @@ $('bStart').onclick = () => { stop(); go(0); };
 $('bEnd').onclick = () => { stop(); go(positions.length - 1); };
 $('bPrev').onclick = () => { stop(); go(cur - 1); };
 $('bNext').onclick = () => { stop(); go(cur + 1); };
-$('slider').oninput = e => { stop(); go(+e.target.value); };
+$('slider').oninput = e => { stop(); skipSlide = true; go(+e.target.value); skipSlide = false; };
 // Dois conjuntos: a medição de rating e o teste contra o Stockfish no nível máximo (UCI_Elo 3190)
 const sfSet = () => (SF.games3190 && $('selSfSet').value === 'max' ? 'max' : 'rating');
 const sfList = () => (sfSet() === 'max' ? SF.games3190 : SF.games);
@@ -1466,13 +1617,14 @@ function fillSf() {
   });
   sel.value = list.length - 1;
   const w = list.filter(g => g.score === 1).length, d = list.filter(g => g.score === 0.5).length, l = list.length - w - d;
-  const max = sfSet() === 'max';
+  const max = sfSet() === 'max', ann = SF.anotacao || {};
   $('sfStats').innerHTML = `<div class="stat"><div class="k">V / E / D</div><div class="v">${w} / ${d} / ${l}</div></div>
     <div class="stat"><div class="k">pontos</div><div class="v">${Math.round((w + d / 2) / list.length * 100)}%</div></div>
     <div class="stat"><div class="k">${max ? 'nível do SF' : 'rating'}</div><div class="v">${max ? 3190 : (SF.estimate || '').split(' (')[0]}</div></div>`;
   $('sfNote').textContent = max
     ? `Teste da ${SF.games3190[0].luna || SF.luna || lunaName()} contra o Stockfish 16 no UCI_Elo máximo (3190), alternando cores. Os empates foram por repetição tripla, porque o Stockfish limitado não evita repetir lances; não indicam força perto de 3190. A Luna fica sempre embaixo no tabuleiro.`
     : `Estimativa da medição: ${SF.estimate}. ${SF.previous ? ' ' + SF.previous : ''} A Luna fica sempre embaixo no tabuleiro.`;
+  $('sfNote').textContent += ` Erros e avaliação: ${ann.motor || 'Stockfish'} a ${Math.round((ann.nos || 0) / 1000)} mil nós por posição, com os limiares do Lichess.`;
 }
 fillSf();
 $('selSf').onchange = e => loadGame(fromSf(sfList()[+e.target.value]));
@@ -1517,7 +1669,12 @@ function unfinish() {
 }
 function renderScore() {
   $('scoreBox').innerHTML = play.side === 0 ? '' :
-    `Placar da Luna contra você nesta página: <b>${tally.w}V ${tally.d}E ${tally.l}D</b>, <b>${tally.pts >= 0 ? '+' : ''}${tally.pts}</b> pontos (vitória +5, mais 1 de bônus se o adversário desistir; empate +2; derrota −1).`;
+    `Placar da Luna contra você: <b>${tally.w}V ${tally.d}E ${tally.l}D</b>, <b>${tally.pts >= 0 ? '+' : ''}${tally.pts}</b> pontos.`;
+}
+function endText(names) {
+  const o = play.over; if (!o || o.termination === 'checkmate') return null;
+  if (o.termination === 'resign') return ['Desistência', names(o.winner)];
+  const t = TERM[o.termination]; return ['Empate', t[0].toUpperCase() + t.slice(1) + '.'];
 }
 function renderPlay() {
   saveState(); // antes da saída: a Luna também joga com outra aba aberta
@@ -1528,12 +1685,7 @@ function renderPlay() {
   let targets = null;
   if (play.sel >= 0) targets = new Set(b.legalMoves().filter(m => m.from === play.sel).map(m => m.to));
   const names = w => play.side === 0 ? `Vitória das ${w === 1 ? 'brancas' : 'pretas'}.` : w === lunaColor() ? `A Luna venceu, de ${w === 1 ? 'brancas' : 'pretas'}.` : `Você venceu, de ${w === 1 ? 'brancas' : 'pretas'}!`;
-  draw(b, { last: b.stack.length ? b.stack[b.stack.length - 1].m : null, sel: play.sel, targets, clickable: yourTurn, names });
-  if (play.over && play.over.termination !== 'checkmate') {
-    const o = play.over;
-    if (o.termination === 'resign') banner('Desistência', names(o.winner), false);
-    else if (!o.winner) banner('Empate', TERM[o.termination][0].toUpperCase() + TERM[o.termination].slice(1) + '.', false);
-  }
+  draw(b, { last: b.stack.length ? b.stack[b.stack.length - 1].m : null, sel: play.sel, targets, clickable: yourTurn, names, end: endText(names) });
   setPlayers();
   if (play.over) {
     const o = play.over;
@@ -1545,15 +1697,16 @@ function renderPlay() {
     if (o.lunaPts !== undefined) txt += ` Luna: ${o.lunaPts >= 0 ? '+' : ''}${o.lunaPts} ponto${Math.abs(o.lunaPts) === 1 ? '' : 's'}.`;
     setStatus('playStatus', txt);
   } else if (play.thinking) setStatus('playStatus', 'Luna pensando…', 'busy');
-  else setStatus('playStatus', (b.inCheck() ? 'Xeque! ' : '') + (play.side === 0 ? `Vez das ${b.turn === 1 ? 'brancas' : 'pretas'}.` : 'Sua vez.'));
+  else setStatus('playStatus', (b.inCheck() ? 'Xeque! ' : '') + (stuckText(b, play.sel, targets) || (play.side === 0 ? `Vez das ${b.turn === 1 ? 'brancas' : 'pretas'}.` : 'Sua vez.')));
   const ml = $('playMoves'); ml.innerHTML = '';
   play.sans.forEach((s, i) => {
     if (i % 2 === 0) { const n = document.createElement('span'); n.className = 'n'; n.textContent = (i / 2 + 1) + '.'; ml.appendChild(n); }
-    const m = document.createElement('span'); m.className = 'mv' + (i === play.sans.length - 1 ? ' cur' : ''); m.textContent = s; ml.appendChild(m);
+    const m = document.createElement('span'); m.className = 'mv' + (i === play.sans.length - 1 ? ' cur' : ''); m.textContent = pt(s); ml.appendChild(m);
   });
   ml.scrollTop = ml.scrollHeight;
   $('bUndo').disabled = !play.sans.length;
-  $('bResign').disabled = !!play.over;
+  // Sem nenhum lance seu não há partida para perder: desistir não conta ponto para a Luna
+  $('bResign').disabled = !!play.over || play.sans.length < (play.side === -1 ? 2 : 1);
   renderScore();
 }
 function doMove(m) {
@@ -1642,7 +1795,7 @@ function lunaTask({ kind, fen, moves, depth, genes, ext, game }) {
   if (s) s.extensionsUsed = ext || 0;
   else { s = new Searcher(genes, lunaConfig(depth, ext)); if (cacheKey) { cache.key = cacheKey; cache.searcher = s; } }
   const nodes0 = s.nodes, m = s.chooseMove(b);
-  return { uci: m ? m.uci : null, score: s.lastScore, ms: Date.now() - t0, info: s.lastInfo, nodes: s.nodes - nodes0, ext: s.extensionsUsed };
+  return { uci: m ? m.uci : null, score: s.lastScore, ms: Date.now() - t0, info: s.lastInfo, depth, nodes: s.nodes - nodes0, ext: s.extensionsUsed };
 }
 function makeWorker() {
   const src = $('srcEngine').textContent + '\n' + $('srcLuna').textContent + '\n' + lunaConfig.toString() + '\n' + lunaLine.toString() + '\n' + lunaTask.toString() +
@@ -1675,7 +1828,7 @@ function lunaTimeText(r) {
   const i = r.info || {};
   if (i.book) return 'Último lance da Luna: o primeiro lance fixo dela (1.e4 de brancas, 1...c6 de pretas).';
   const nodes = (i.nodes ?? r.nodes ?? 0).toLocaleString('pt-BR');
-  let s = `Último lance da Luna: profundidade ${i.depth ?? '?'}, ${(r.ms / 1000).toFixed(1)} s de cálculo, ${nodes} posições.`;
+  let s = `Último lance da Luna: profundidade ${i.depth ?? r.depth}, ${(r.ms / 1000).toFixed(1)} s de cálculo, ${nodes} posições.`;
   if (i.extended) s += ` Lance estendido além de 20 s (${i.extensions_used} de 5 na partida).`;
   else if (i.extensions_used) s += ` Lances estendidos na partida: ${i.extensions_used} de 5.`;
   return s;
@@ -1730,7 +1883,7 @@ function playTyped() {
   const inp = $('playSan'), b = play.b;
   if (play.over || play.thinking || (play.side !== 0 && b.turn !== play.side)) { setStatus('playStatus', 'Agora não é a sua vez.', 'bad'); return; }
   const m = parseTyped(b, inp.value);
-  if (!m) { setStatus('playStatus', 'Lance não reconhecido ou ilegal: ' + inp.value, 'bad'); return; }
+  if (!m) { setStatus('playStatus', typedError(inp.value), 'bad'); return; }
   inp.value = ''; play.sel = -1; doMove(m);
 }
 $('playSanGo').onclick = playTyped;
@@ -1872,7 +2025,8 @@ function renderStudy() {
   let targets = null, sel = -1;
   if (edit) sel = study.pick;
   else if (study.sel >= 0) { sel = study.sel; targets = new Set(b.legalMoves().filter(m => m.from === study.sel).map(m => m.to)); }
-  const over = !edit && b.outcome(true);
+  // Tripla repetição e 50 lances precisam ser pedidos: no Estudo a linha pode continuar
+  const over = !edit && b.outcome(false);
   const showHint = $('chkHint').checked && study.hint && study.hint.key === hintKey();
   draw(b, { last: !edit && b.stack.length ? b.stack[b.stack.length - 1].m : null, sel, targets, clickable: edit || !over, arrow: showHint && study.hint.line.length ? study.hint.line[0] : null });
   setPlayers();
@@ -1887,14 +2041,14 @@ function renderStudy() {
     }
   } else {
     setStatus('studyStatus', over ? (over.winner ? `${over.winner === 1 ? 'Brancas' : 'Pretas'} venceram por ${TERM[over.termination]}.` : `Empate por ${TERM[over.termination]}.`)
-      : (b.inCheck() ? 'Xeque! ' : '') + `Vez das ${b.turn === 1 ? 'brancas' : 'pretas'}.`);
+      : (b.inCheck() ? 'Xeque! ' : '') + (stuckText(b, sel, targets) || `Vez das ${b.turn === 1 ? 'brancas' : 'pretas'}.`));
     const ml = $('studyMoves'); ml.innerHTML = '';
     const blackFirst = study.setup.turn === -1;
     const ply = b.stack.length, off = blackFirst ? 1 : 0;
     const sans = blackFirst ? ['…', ...study.sans] : study.sans;
     sans.forEach((s, i) => {
       if (i % 2 === 0) { const n = document.createElement('span'); n.className = 'n'; n.textContent = (i / 2 + study.setup.full) + '.'; ml.appendChild(n); }
-      const m = document.createElement('span'), at = i + 1 - off; m.textContent = s; ml.appendChild(m);
+      const m = document.createElement('span'), at = i + 1 - off; m.textContent = pt(s); ml.appendChild(m);
       if (!at) return;
       m.className = 'mv' + (at === ply ? ' cur' : ''); m.tabIndex = 0; if (at === ply) m.setAttribute('aria-current', 'true');
       m.onclick = () => studyGo(at);
@@ -1948,7 +2102,7 @@ $('nStart').onclick = () => studyGo(0);
 $('nPrev').onclick = () => studyGo(studyPly() - 1);
 $('nNext').onclick = () => studyGo(studyPly() + 1);
 $('nEnd').onclick = () => studyGo(study.line.length);
-$('nSlider').oninput = e => studyGo(+e.target.value);
+$('nSlider').oninput = e => { skipSlide = true; studyGo(+e.target.value); skipSlide = false; };
 $('sBackGame').onclick = () => {
   const g = study.game, at = Math.min(sameLine(g.line, study.line), study.b.stack.length);
   studyGo(at); study.line = g.line; study.sans = g.sans; renderStudy();
@@ -1959,7 +2113,7 @@ boardEl.addEventListener('click', e => {
   const s = +el.dataset.sq;
   if (study.edit) return editClick(s);
   const b = study.b;
-  if (b.outcome(true)) return;
+  if (b.outcome(false)) return;
   if (study.sel >= 0) {
     const ms = b.legalMoves().filter(m => m.from === study.sel && m.to === s);
     if (ms.length === 1) return studyMove(ms[0]);
@@ -1970,53 +2124,71 @@ boardEl.addEventListener('click', e => {
 });
 function studyTyped() {
   const inp = $('studySan'), b = study.b;
-  if (study.edit || b.outcome(true)) return;
+  if (study.edit || b.outcome(false)) return;
   const m = parseTyped(b, inp.value);
-  if (!m) { setStatus('studyStatus', 'Lance não reconhecido ou ilegal: ' + inp.value, 'bad'); return; }
+  if (!m) { setStatus('studyStatus', typedError(inp.value), 'bad'); return; }
   inp.value = ''; studyMove(m);
 }
 $('studySanGo').onclick = studyTyped;
 $('studySan').addEventListener('keydown', e => { if (e.key === 'Enter') studyTyped(); });
-// PGN colado (S6.9): cabeçalho [FEN] opcional; comentários, variantes, NAGs e números são ignorados
+// PGN colado (S6.9): do cabeçalho valem a posição, os nomes e o resultado; comentários, variantes, NAGs e números são ignorados
+const RESULT_RE = /^(1-0|0-1|1\/2-1\/2|½-½|\*)$/;
+// Só a primeira partida: um cabeçalho depois dos lances começa outra
+function firstGame(text) {
+  const lines = text.split('\n'), head = l => /^\s*\[\w+\s+"/.test(l), body = lines.findIndex(l => l.trim() && !head(l));
+  const next = body < 0 ? -1 : lines.findIndex((l, i) => i > body && head(l));
+  return next < 0 ? { text, more: false } : { text: lines.slice(0, next).join('\n'), more: true };
+}
 function pgnMoves(text) {
-  const fen = (text.match(/\[FEN\s+"([^"]+)"\]/) || [])[1] || START_FEN;
+  const tag = k => { const v = (text.match(new RegExp(`\\[${k}\\s+"([^"]*)"\\]`)) || [])[1]; return v && v !== '?' ? v : ''; };
   let body = text.replace(/\[[^\]]*\]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/;[^\n]*/g, ' ');
   let prev; do { prev = body; body = body.replace(/\([^()]*\)/g, ' '); } while (body !== prev);
-  const toks = body.replace(/\$\d+/g, ' ').split(/\s+/)
-    .map(t => t.replace(/^\d+\.+/, '')).filter(t => t && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t));
-  return { fen, toks };
+  const all = body.replace(/\$\d+/g, ' ').split(/\s+/).map(t => t.replace(/^\d+[.…]+/, '')).filter(t => t && !/^([.…]+|e\.?p\.?)$/i.test(t));
+  const result = (all.find(t => RESULT_RE.test(t)) || tag('Result') || '*').replace('½-½', '1/2-1/2');
+  return { fen: tag('FEN') || START_FEN, toks: all.filter(t => !RESULT_RE.test(t)), head: { white: tag('White') || 'Brancas', black: tag('Black') || 'Pretas', result: RESULT_RE.test(result) ? result : '*' } };
 }
-function loadPgn(text) {
-  const { fen, toks } = pgnMoves(text), say = s => { $('importStatus').textContent = s; };
-  let b; try { b = new Board(fen); } catch (e) { say('FEN do PGN inválida.'); return false; }
-  const line = [], sans = [];
-  for (let i = 0; i < toks.length; i++) {
-    const m = parseTyped(b, toks[i]);
-    if (!m) { say(i ? `Lance ${Math.floor(i / 2) + 1} não reconhecido ou ilegal: ${toks[i]}` : `Não reconheci um PGN nem um FEN nesse texto (parei em "${toks[i]}").`); return false; }
-    line.push(m); sans.push(b.san(m)); b.push(m);
+// Letras das peças no texto inteiro: "R" é rei em português e torre em inglês, então um lance só não decide
+function pgnLangs(toks) {
+  const has = re => toks.some(t => re.test(t));
+  return has(/^[NQK]|=?[NQ][+#!?]*$/) ? ['en'] : has(/^[CTD]|=?[CTD][+#!?]*$/) ? ['pt'] : ['en', 'pt'];
+}
+function readMoves(fen, toks, lang) {
+  const b = new Board(fen), line = [], sans = [];
+  for (const t of toks) { const m = findMove(b, t, lang); if (!m) break; line.push(m); sans.push(b.san(m)); b.push(m); }
+  return { line, sans, white: b.turn === 1, full: b.full };
+}
+function sayImport(text, bad) { $('importStatus').textContent = text; $('importStatus').className = 'note' + (bad ? ' bad' : ''); }
+function loadPgn(raw) {
+  if (/^https?:\/\/\S+$/.test(raw)) { sayImport('Isto é um link. Abra a partida e cole aqui o texto do PGN.', true); return false; }
+  const { text, more } = firstGame(raw), { fen, toks, head } = pgnMoves(text);
+  try { new Board(fen); } catch (e) { sayImport('FEN do PGN inválida.', true); return false; }
+  const { line, sans, white, full } = pgnLangs(toks).map(l => readMoves(fen, toks, l)).reduce((a, x) => (x.line.length > a.line.length ? x : a));
+  if (line.length < toks.length) {
+    const t = toks[line.length];
+    sayImport(line.length ? `Parei no lance ${full}${white ? '.' : '…'} ${t}: não reconhecido ou ilegal nessa posição.` : `Não reconheci um PGN nem um FEN nesse texto (parei em "${t}").`, true); return false;
   }
-  if (!line.length) { say('Nenhum lance encontrado no texto.'); return false; }
+  if (!line.length) { sayImport('Nenhum lance encontrado no texto.', true); return false; }
   const undo = undoStudy('Estudo anterior substituído.');
   loadSetup(fen); startAnalysis(); undo();
-  if (study.edit) { say('A posição inicial do PGN não é válida.'); return false; }
-  study.line = line; study.sans = sans; study.game = { line, sans }; renderStudy();
-  say(`Partida carregada: ${line.length} meios-lances. Use as setas abaixo do tabuleiro ou toque num lance da lista.`);
+  if (study.edit) { sayImport('A posição inicial do PGN não é válida.', true); return false; }
+  study.line = line; study.sans = sans; study.game = { line, sans, head }; renderStudy();
+  sayImport(`Partida carregada: ${line.length} meios-lances. Use as setas abaixo do tabuleiro ou toque num lance da lista.${more ? ' O texto tinha mais de uma partida; carreguei a primeira.' : ''}`);
   return true;
 }
 const FEN_RE = /^([pnbrqkPNBRQK1-8]{1,8}\/){7}[pnbrqkPNBRQK1-8]{1,8}(\s+[wb](\s+(-|[KQkq]{1,4})(\s+(-|[a-h][36])(\s+\d+\s+\d+)?)?)?)?$/;
 function loadFen(f) {
   if (!FEN_RE.test(f) || f.split(/\s+/)[0].split('/').some(r => [...r].reduce((a, ch) => a + (/\d/.test(ch) ? +ch : 1), 0) !== 8)) {
-    $('importStatus').textContent = 'Esse texto não é um FEN válido.'; return false;
+    sayImport('Esse texto não é um FEN válido.', true); return false;
   }
   const undo = undoStudy('Estudo anterior substituído.');
   loadSetup(f.split(/\s+/).length === 1 ? f + ' w - - 0 1' : f); startAnalysis(); undo();
-  $('importStatus').textContent = study.edit ? 'FEN carregado, mas a posição tem problemas: veja abaixo.' : 'Posição carregada. Para mudar as peças, use "Editar".';
+  sayImport(study.edit ? 'FEN carregado, mas a posição tem problemas: veja abaixo.' : 'Posição carregada. Para mudar as peças, use "Editar".', study.edit);
   return true;
 }
 // Um campo só para os dois formatos: sete barras no primeiro trecho é FEN, o resto é PGN
 $('sLoad').onclick = () => {
   const text = $('sImport').value.trim();
-  if (!text) { $('importStatus').textContent = 'Cole um PGN ou um FEN primeiro.'; return; }
+  if (!text) { sayImport('Cole um PGN ou um FEN primeiro.', true); return; }
   const ok = text.split(/\s+/)[0].split('/').length === 8 ? loadFen(text) : loadPgn(text);
   if (ok) { $('importBox').open = false; $('board').scrollIntoView({ block: 'nearest' }); }
 };
@@ -2110,7 +2282,7 @@ function playResult() {
   return o.winner === 1 ? '1-0' : o.winner === -1 ? '0-1' : '1/2-1/2';
 }
 function playNames() {
-  const luna = `Luna ${lunaName()}`;
+  const luna = lunaTitle();
   return play.side === 1 ? ['Você', luna] : play.side === -1 ? [luna, 'Você'] : ['Brancas', 'Pretas'];
 }
 $('bCopyPgn').onclick = () => { const [w, b] = playNames(); copyText(pgnText(play.sans, START_FEN, w, b, playResult()), 'playStatus'); };
@@ -2120,12 +2292,19 @@ function playToStudy() {
   const line = play.b.stack.map(u => u.m), sans = [...play.sans], side = play.flipped;
   setMode('study'); const undo = undoStudy('Estudo anterior substituído.'); flipped = side;
   loadSetup(START_FEN); startAnalysis(); undo();
-  study.line = line; study.sans = sans; study.game = line.length ? { line, sans } : null;
+  study.line = line; study.sans = sans; const [white, black] = playNames();
+  study.game = line.length ? { line, sans, head: { white, black, result: playResult() } } : null;
   if (play.over || !line.length) renderStudy(); else studyGo(line.length);
-  $('importStatus').textContent = line.length ? `Sua partida: ${line.length} meios-lances. Use as setas abaixo do tabuleiro ou toque num lance da lista.` : '';
+  sayImport(line.length ? `Sua partida: ${line.length} meios-lances. Use as setas abaixo do tabuleiro ou toque num lance da lista.` : '');
 }
 $('bToStudy').onclick = $('bReview').onclick = playToStudy;
-$('sCopyPgn').onclick = () => { if (study.b) copyText(pgnText(study.sans, study.setup.fen(), 'Brancas', 'Pretas', '*'), 'studyStatus'); };
+$('sCopyPgn').onclick = () => {
+  if (!study.b) return;
+  // Os nomes seguem a partida carregada; o resultado, só enquanto a linha for a dela
+  const g = study.game, h = g && g.head || { white: 'Brancas', black: 'Pretas', result: '*' };
+  const same = g && g.line.length === study.line.length && sameLine(g.line, study.line) === g.line.length;
+  copyText(pgnText(study.sans, study.setup.fen(), h.white, h.black, same ? h.result : '*'), 'studyStatus');
+};
 $('sCopyFen').onclick = () => { if (study.b) copyText(study.b.fen(), 'studyStatus'); };
 
 // ---- sugestão da Luna: busca fora da tela principal (Web Worker) para a página não travar
@@ -2169,7 +2348,7 @@ function renderHint() {
   box.hidden = false;
   if (study.edit && !studyValid()) { setEvalBar(null); box.innerHTML = '<span class="note">Monte uma posição válida para a Luna sugerir um lance.</span>'; return; }
   const b = studyBoard(), key = hintKey();
-  const end = b.outcome(true);
+  const end = b.outcome(false);
   if (end) { setEvalBar(end.winner, end.winner ? '#' : null); study.barOf = study.origin; box.innerHTML = '<span class="note">A partida já terminou nesta posição.</span>'; return; }
   const h = study.hint;
   if (!h || h.key !== key) {
@@ -2194,11 +2373,11 @@ function renderHint() {
   else setEvalBar(white);
   study.barOf = study.origin;
   line.hidden = study.edit;
-  line.innerHTML = `Luna sugere <b>${h.sans[0]}</b> (${Math.abs(h.score) >= MATE_SCORE - MAX_PLY ? 'mate em ' + Math.ceil((MATE_SCORE - Math.abs(h.score)) / 2) : (white >= 0 ? '+' : '−') + (Math.abs(white) / 100).toFixed(2)})`;
+  line.innerHTML = `Luna sugere <b>${pt(h.sans[0])}</b> (${Math.abs(h.score) >= MATE_SCORE - MAX_PLY ? 'mate em ' + Math.ceil((MATE_SCORE - Math.abs(h.score)) / 2) : (white >= 0 ? '+' : '−') + (Math.abs(white) / 100).toFixed(2)})`;
   // Numeração dos lances da linha a partir do lance atual
   let n = b.full, w = b.turn === 1, txt = '';
-  h.sans.forEach((s, i) => { if (w) txt += `${n}. ${s} `; else txt += (i === 0 ? `${n}… ` : '') + `${s} `; if (!w) n++; w = !w; });
-  box.innerHTML = `<div class="note">Sugestão da Luna para as ${h.turn === 1 ? 'brancas' : 'pretas'}</div><div class="big">${h.sans[0]}</div>` +
+  h.sans.map(pt).forEach((s, i) => { if (w) txt += `${n}. ${s} `; else txt += (i === 0 ? `${n}… ` : '') + `${s} `; if (!w) n++; w = !w; });
+  box.innerHTML = `<div class="note">Sugestão da Luna para as ${h.turn === 1 ? 'brancas' : 'pretas'}</div><div class="big">${pt(h.sans[0])}</div>` +
     `<div class="line">Linha esperada: ${txt.trim()}</div><div class="note">Avaliação: ${ev} · profundidade ${h.reached || h.depth} · ${(h.ms / 1000).toFixed(1)} s</div>`;
 }
 $('chkHint').onchange = () => { if (!$('chkHint').checked) { stopHint(); study.pending = ''; } renderStudy(); };
@@ -2352,7 +2531,7 @@ function renderWhy() {
   let n = root.full, moves = `<button data-ply="0"${tac.view === 0 ? ' class="cur" aria-current="true"' : ''}>Posição</button>`;
   r.sans.forEach((s, i) => {
     const white = (i % 2 === 0) === (side === 1), num = white ? `${n}.` : i === 0 ? `${n}…` : '';
-    moves += `<span>${num ? num + ' ' : ''}<button data-ply="${i + 1}"${tac.view === i + 1 ? ' class="cur" aria-current="true"' : ''}>${s}</button></span>`;
+    moves += `<span>${num ? num + ' ' : ''}<button data-ply="${i + 1}"${tac.view === i + 1 ? ' class="cur" aria-current="true"' : ''}>${pt(s)}</button></span>`;
     if (!white) n++;
   });
   const th = themesOf(p), cap = t => t[0].toUpperCase() + t.slice(1);
@@ -2360,12 +2539,12 @@ function renderWhy() {
   out.push(`<div class="note">Toque num lance para ver no tabuleiro</div><div class="lineMoves">${moves}</div>`);
   if (th.length > 2) out.push(`<div class="note">Também: ${th.slice(2).map(t => THEMES[t][0]).join(', ')}.</div>`);
   if (isMateNow(r.b)) out.push(`<p>Mate em ${(p.line.length + 1) / 2}.</p>`);
-  else if (p.cp !== undefined) out.push(`<p>Avaliação do Stockfish para as ${side === 1 ? 'brancas' : 'pretas'}: ${evText(p.cp)}${p.jogou ? `. Com ${p.jogou.san}, o lance da Luna: ${evText(p.jogou.cp)}` : ''}.</p>`);
+  else if (p.cp !== undefined) out.push(`<p>Avaliação do Stockfish para as ${side === 1 ? 'brancas' : 'pretas'}: ${evText(p.cp)}${p.jogou ? `. Com ${pt(p.jogou.san)}, o lance da Luna: ${evText(p.jogou.cp)}` : ''}.</p>`);
   else {
     const from = materialOf(root, side), to = materialOf(r.b, side), f = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x);
     if (from !== to) out.push(`<p>Material das ${side === 1 ? 'brancas' : 'pretas'} em relação ao outro lado: de ${f(from)} para ${f(to)} no fim da linha.</p>`);
   }
-  const same = [...p.bm.slice(1), ...(p.ok || [])].map(u => replayLine(p.fen, [u]).sans[0]);
+  const same = [...p.bm.slice(1), ...(p.ok || [])].map(u => pt(replayLine(p.fen, [u]).sans[0]));
   if (same.length) out.push(`<div class="note">Quase igual, segundo o Stockfish: ${same.join(', ')}.</div>`);
   if (tac.back) out.push(`<div class="note">${tac.back}</div>`);
   box.innerHTML = out.join('');
@@ -2390,7 +2569,7 @@ function renderTactic() {
   if (solving && tac.sel >= 0) targets = new Set(b.legalMoves().filter(m => m.from === tac.sel).map(m => m.to));
   draw(b, { last: b.stack.length ? b.stack[b.stack.length - 1].m : null, sel: tac.sel, targets, clickable: solving, arrow: tacArrow() });
   const deck = Object.keys(TAC).find(k => TAC[k].includes(p));
-  $('tacInfo').innerHTML = `<div class="note">${DECK_NAME[deck]} · ${tac.k + 1} de ${tacDeck().length} · ${p.id}</div>` + (p.info ? `<div class="note">${p.info}</div>` : '');
+  $('tacInfo').innerHTML = `<div class="note">${DECK_NAME[deck]} · ${tac.k + 1} de ${tacDeck().length} · ${p.id}</div>` + (p.info ? `<div class="note">${p.info.replace(/(jogou \d+\.+ )([^,]+)/, (_, a, m) => a + pt(m))}</div>` : '');
   saveState();
 }
 // Só a primeira resposta conta: acerto sem ajuda, ou erro, dica e "Ver solução"
@@ -2414,7 +2593,7 @@ function tacBack() {
   renderTactic();
 }
 function tacMove(m) {
-  const p = tac.pos, b = tac.b, san = b.san(m), sol = () => replayLine(p.fen, [p.bm[0]]).sans[0];
+  const p = tac.pos, b = tac.b, san = pt(b.san(m)), sol = () => pt(replayLine(p.fen, [p.bm[0]]).sans[0]);
   b.push(m); tac.sel = -1;
   const exact = p.bm.includes(m.uci), ok = exact || (p.ok || []).includes(m.uci) || isMateNow(b);
   gradeTactic(ok);
@@ -2423,7 +2602,7 @@ function tacMove(m) {
     setStatus('tacStatus', exact ? `Certo: ${san}${themeNote(p)}.` : `Certo: ${san} vale quase o mesmo que ${sol()}.`, 'ok');
   } else {
     tac.state = 'wrong';
-    setStatus('tacStatus', p.jogou && p.jogou.san === san ? `${san} foi o que a Luna jogou, e é o erro. Tente de novo.` : `${san} não é a solução. Tente de novo.`, 'bad');
+    setStatus('tacStatus', p.jogou && pt(p.jogou.san) === san ? `${san} foi o que a Luna jogou, e é o erro. Tente de novo.` : `${san} não é a solução. Tente de novo.`, 'bad');
     clearTimeout(tac.timer); tac.timer = setTimeout(tacBack, 900);
   }
   renderTactic();
@@ -2445,7 +2624,7 @@ function tacTyped() {
   if (!tac.pos || tac.state === 'ok') return;
   tacBack();
   const inp = $('tacSan'), m = parseTyped(tac.b, inp.value);
-  if (!m) { setStatus('tacStatus', 'Lance não reconhecido ou ilegal: ' + inp.value, 'bad'); return; }
+  if (!m) { setStatus('tacStatus', typedError(inp.value), 'bad'); return; }
   inp.value = ''; tacMove(m);
 }
 $('tacSanGo').onclick = tacTyped;
@@ -2462,12 +2641,14 @@ $('tacSolve').onclick = () => {
   if (!tac.pos || tac.state === 'ok') return;
   clearTimeout(tac.timer); gradeTactic(false);
   tac.state = 'ok'; tac.sel = -1;
-  setStatus('tacStatus', `Solução: ${tac.pos.bm.map(u => replayLine(tac.pos.fen, [u]).sans[0]).join(' ou ')}${themeNote(tac.pos)}.`);
+  setStatus('tacStatus', `Solução: ${tac.pos.bm.map(u => pt(replayLine(tac.pos.fen, [u]).sans[0])).join(' ou ')}${themeNote(tac.pos)}.`);
   tacGo(1);
 };
 $('tacWhy').onclick = e => { const el = e.target.closest('[data-ply]'); if (el) { const k = el.dataset.ply; tacGo(+k); $('tacWhy').querySelector(`[data-ply="${k}"]`).focus({ preventScroll: true }); } };
-$('tacNext').onclick = nextTactic;
-$('tacReview').onclick = () => openDeck('rever');
+// A posição nova começa com o tabuleiro inteiro na tela, mesmo para quem rolou até a explicação
+const showBoard = () => { if (boardEl.getBoundingClientRect().top < 0) $('topPlayer').scrollIntoView({ block: 'start' }); };
+$('tacNext').onclick = () => { nextTactic(); showBoard(); };
+$('tacReview').onclick = () => { openDeck('rever'); showBoard(); };
 $('tacToStudy').onclick = () => { if (tac.pos) { const side = tac.flipped; setMode('study'); const undo = undoStudy('Estudo anterior substituído.'); flipped = side; loadSetup(tac.pos.fen); startAnalysis(); undo(); } };
 $('selDeck').onchange = e => openDeck(e.target.value);
 $('selBand').onchange = () => openDeck(tac.deck);
@@ -2475,7 +2656,8 @@ $('selBand').onchange = () => openDeck(tac.deck);
 // ---------- evolução ----------
 (function chart() {
   const V = DATA.versoes, n = V.length;
-  const W = 520, H = 236, L = 48, Rm = 16, T = 12, Bm = 44;
+  const W = innerWidth < 600 ? 330 : 520, H = 236, // no celular, um desenho mais estreito deixa o texto legível
+    L = 48, Rm = 16, T = 12, Bm = 44;
   const lo = Math.floor((Math.min(...V.map(v => v.elo - v.erro)) - 50) / 100) * 100;
   const hi = Math.ceil((Math.max(...V.map(v => v.elo + v.erro)) + 50) / 100) * 100;
   const P = 28, x = i => L + P + (W - L - Rm - 2 * P) * (n === 1 ? 0.5 : i / (n - 1));
@@ -2500,8 +2682,12 @@ $('selBand').onchange = () => openDeck(tac.deck);
   const promo = P ? (P.etapa1 ? `Virou a Luna oficial ao passar pela catraca contra a ${P.official_id}: cerca de +16 a +19 Elo nas condições do treino (${P.etapa1.games} partidas na etapa rápida e mais na confirmação), com a direção confirmada nas condições oficiais (${P.wins}V ${P.draws}E ${P.losses}D em ${P.games} partidas; intervalo de 95% de cerca de +2 a +90 Elo). ` : `Virou a Luna oficial ao vencer a ${P.official_id} por ${P.wins}V ${P.draws}E ${P.losses}D em ${P.games} partidas (Elo +${Math.round(P.elo)} ± ${Math.round(P.elo_error)}). `) : '';
   $('bestInfo').textContent = `${origem}${promo}É ela que joga na aba Jogar e sugere lances na aba Estudo.`;
   const NAMES = { pawn: 'Peão (centipeões)', knight: 'Cavalo', bishop: 'Bispo', rook: 'Torre', queen: 'Dama', pst_weight: 'Peso das tabelas peça-casa', mobility: 'Mobilidade', bishop_pair: 'Par de bispos', doubled_pawn: 'Peão dobrado (penalidade)', isolated_pawn: 'Peão isolado (penalidade)', passed_pawn: 'Peão passado', rook_open_file: 'Torre em coluna aberta', king_shield: 'Escudo de peões do rei', check_bonus: 'Bônus de xeque', passed_pawn_rank: 'Peão passado, bônus por avanço²', king_edge: 'Final: empurrar o rei inimigo à borda', king_proximity: 'Final: aproximar o próprio rei', turn_bonus: 'Bônus de vez de jogar (fixo)', turn_bonus_until: 'Bônus de vez de jogar: até o lance (0 = sempre)', king_open_file: 'Coluna aberta junto ao rei (penalidade)', quiescence_depth: 'Busca: meios-lances de quiescência', contempt: 'Busca: quanto um empate vale de menos', check_extension: 'Busca: extensões em xeque' };
+  const GROUPS = { Peças: ['pawn', 'knight', 'bishop', 'rook', 'queen', 'pst_weight'], Final: ['king_edge', 'king_proximity'], Busca: ['quiescence_depth', 'contempt', 'check_extension'] };
+  const grouped = Object.values(GROUPS).flat(), order = [['Peças', GROUPS.Peças], ['Posição', Object.keys(B.genes).filter(k => !grouped.includes(k))], ['Final', GROUPS.Final], ['Busca', GROUPS.Busca]];
   let h = '<tr><th>Gene</th><th style="text-align:right">Valor</th></tr>';
-  for (const k in B.genes) h += `<tr><td>${NAMES[k] || k}</td><td class="num">${B.genes[k].toFixed(2)}</td></tr>`;
+  for (const [g, ks] of order) h += `<tr class="grp"><th colspan="2">${g}</th></tr>` + ks.filter(k => k in B.genes).map(k => `<tr><td>${(NAMES[k] || k).replace(/^(Busca|Final): ./, x => x.slice(-1).toUpperCase())}</td><td class="num">${B.genes[k].toFixed(2)}</td></tr>`).join('');
+  const v = DATA.versoes[DATA.versoes.length - 1];
+  $('aboutLine').textContent = `· ${v.v.replace('luna-', '')}, rating ${v.elo} ± ${v.erro}`;
   $('genes').innerHTML = h;
   $('lunaInfo').textContent = `Você joga contra a ${lunaName()}, a Luna oficial, com a avaliação e a busca do Python portadas para o navegador e conferidas contra o código original (mesmos lances, escores e número de posições nas 40 posições de teste). A busca é a das partidas oficiais da luna-v7: aprofundamento iterativo com tabela de transposição e history mantidas entre os lances, lances killer, PVS, LMR, poda por lance nulo, quiescência só com capturas e troca estática (SEE), e extensão em xeque. Ela pensa até 20 s por lance, para antes quando o lance está claro e pode ir até 40 s em até 5 lances por partida, quando a busca está instável. O primeiro lance é sempre 1.e4 de brancas e 1...c6 de pretas. A força depende do aparelho, porque o limite é de tempo: num computador, o navegador calcula perto do PyPy das partidas oficiais; num celular, bem menos, e ela joga mais fraco.`;
 })();
@@ -2517,7 +2703,7 @@ function currentState() {
     v: 1, mode,
     sf: { set: $('selSfSet').value, i: +$('selSf').value, cur },
     play: { side: play.side, moves: uciOf(play.b.stack.map(u => u.m)), over: play.over, low: play.low, lowAt: play.lowAt, ext: play.ext || 0, flipped: play.flipped, depth: $('selDepth').value },
-    study: { setup: study.setup.fen(), edit: study.edit, root: study.root, line: uciOf(study.line), ply: study.b ? study.b.stack.length : 0, game: study.game && uciOf(study.game.line), flipped: study.flipped, hint: $('chkHint').checked },
+    study: { setup: study.setup.fen(), edit: study.edit, root: study.root, line: uciOf(study.line), ply: study.b ? study.b.stack.length : 0, game: study.game && uciOf(study.game.line), head: study.game && study.game.head, flipped: study.flipped, hint: $('chkHint').checked },
     tac: { deck: tac.deck, band: $('selBand').value, order: tac.order, k: tac.k, fen: tac.pos && tac.pos.fen, moves: tac.b ? uciOf(tac.b.stack.map(u => u.m)) : [], state: tac.state, view: tac.view, graded: tac.graded, back: tac.back, queue: tac.queue, flipped: tac.flipped, status: $('tacStatus').textContent, ok: tac.ok, done: tac.done, seen: [...tac.seen] },
   };
 }
@@ -2559,7 +2745,7 @@ const RESTORE = {
     loadSetup(s.setup); study.flipped = s.flipped;
     const r = s.root && replayLine(s.root, s.line); if (!r) return;
     const g = s.game && replayLine(s.root, s.game);
-    study.root = s.root; study.b = r.b; study.line = r.line; study.sans = r.sans; study.game = g ? { line: g.line, sans: g.sans } : null;
+    study.root = s.root; study.b = r.b; study.line = r.line; study.sans = r.sans; study.game = g ? { line: g.line, sans: g.sans, head: s.head && typeof s.head.white === 'string' && typeof s.head.black === 'string' ? s.head : null } : null;
     study.edit = s.edit;
     while (study.b.stack.length > s.ply) study.b.pop();
   },
@@ -2603,7 +2789,7 @@ $('resumeNote').textContent = resumeText(); $('resumeNote').hidden = !resumeText
 // O aviso some no primeiro toque; no clique, e não ao encostar o dedo, para nada mudar de lugar sob ele
 if (canStore) document.addEventListener('click', () => { $('resumeNote').hidden = true; }, { once: true });
 // Ganchos para os testes automáticos da página
-window.__tab = { play, doMove, tac, TAC, THEMES, THEMES_PLAIN, REV_KEY, today, get mode() { return mode; } };
+window.__tab = { play, doMove, parseTyped, Board, pt, tac, TAC, THEMES, THEMES_PLAIN, REV_KEY, today, get mode() { return mode; } };
 })();
 </script>
 

@@ -53,7 +53,7 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
       await pg.fill('#studySan', txt);
       await pg.press('#studySan', 'Enter');
       if (t) check(await pieceAt(pg, t) === pc, `lance digitado ${txt}` + tag);
-      else check((await pg.textContent('#studyStatus')).includes('ilegal'), 'lance ilegal avisado' + tag);
+      else check((await pg.textContent('#studyStatus')).includes('não é possível aqui'), 'lance ilegal avisado' + tag);
     }
     await pg.fill('#studySan', 'g8f6'); await pg.press('#studySan', 'Enter');
     await pg.fill('#studySan', '0-0'); await pg.press('#studySan', 'Enter');
@@ -112,7 +112,7 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   await pp.click('#nEnd');
   check(await pieceAt(pp, 'a8') === 'wR', 'PGN com [FEN]');
   await imp(pp, '1. e4 e5 2. Ke3');
-  check((await pp.textContent('#importStatus')).includes('Lance 2 não reconhecido') && await pieceAt(pp, 'a8') === 'wR', 'PGN ilegal avisado sem perder a partida aberta');
+  check((await pp.textContent('#importStatus')).includes('Parei no lance 2') && await pieceAt(pp, 'a8') === 'wR', 'PGN ilegal avisado sem perder a partida aberta');
   // FEN pelo mesmo campo
   await imp(pp, '7k/8/8/8/8/8/4p3/K7 b - - 0 1');
   check(await pieceAt(pp, 'e2') === 'bP' && await nav(pp) === '0/0' && await pp.isVisible('#studySan'), 'FEN pelo mesmo campo');
@@ -137,7 +137,7 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   await pr.click('#bNext');
   const rep = await pr.evaluate(() => ({ bar: document.getElementById('evalBar').style.visibility === 'visible', arrow: document.getElementById('arrow').innerHTML.length > 0,
     chart: !document.getElementById('evalChart').hidden, note: document.getElementById('annNote').textContent }));
-  check(rep.bar && rep.arrow && rep.chart && rep.note.includes('Stockfish 16'), 'replay anotado: ' + JSON.stringify(rep));
+  check(rep.bar && rep.arrow && rep.chart && rep.note.includes('Stockfish: '), 'replay anotado: ' + JSON.stringify(rep));
   const wChart = await pr.evaluate(() => document.querySelector('#evalChart svg').getBoundingClientRect().width);
   await pr.click('#evalChart svg', { position: { x: wChart - 4, y: 40 } });
   const ply = (await pr.textContent('#plyLbl')).split('/');
@@ -149,7 +149,7 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   await pb.goto(URL); await pb.click('#tStudy');
   await imp(pb, '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1');
   if (!(await pb.isChecked('#chkHint'))) await pb.check('#chkHint');
-  await pb.waitForFunction(() => document.getElementById('evalBar').style.visibility === 'visible', null, { timeout: 60000 });
+  await pb.waitForFunction(() => !document.getElementById('evalBar').classList.contains('empty'), null, { timeout: 60000 });
   const bar = await pb.evaluate(() => [document.getElementById('evalBar').getAttribute('aria-label'), document.querySelector('#evalBar .fill').style.height]);
   check(bar[0] === 'Vantagem: brancas dão mate em 1' && bar[1] === '100%', 'barra de vantagem no mate: ' + bar);
   // Depois de um lance, a barra continua visível (esmaecida) com a avaliação anterior até
