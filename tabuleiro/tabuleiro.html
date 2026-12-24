@@ -23,22 +23,25 @@
   --win: #2f7d4f;
   --loss: #b2423a;
   --draw: #8a7a3a;
+  /* Marcas ?! ? ?? com contraste de pelo menos 4,5:1 (WCAG 1.4.3) sobre o painel */
+  --nag-i: #0072b2; --nag-m: #8a5a00; --nag-b: #b34700;
   --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --f-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #141a1f; --panel: #1c242b; --fg: #e3e9ee; --muted: #93a3b0; --line: #2d3943;
-  --accent: #6db3d4; --accent-ink: #0f1a20; --win: #6cc08e; --loss: #e57b72; --draw: #d0bd6a; color-scheme: dark } }
+  --accent: #6db3d4; --accent-ink: #0f1a20; --win: #6cc08e; --loss: #e57b72; --draw: #d0bd6a;
+  --nag-i: #56b4e9; --nag-m: #e69f00; --nag-b: #ff9a5c; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #141a1f; --panel: #1c242b; --fg: #e3e9ee; --muted: #93a3b0; --line: #2d3943;
-  --accent: #6db3d4; --accent-ink: #0f1a20; --win: #6cc08e; --loss: #e57b72; --draw: #d0bd6a; color-scheme: dark }
+  --accent: #6db3d4; --accent-ink: #0f1a20; --win: #6cc08e; --loss: #e57b72; --draw: #d0bd6a;
+  --nag-i: #56b4e9; --nag-m: #e69f00; --nag-b: #ff9a5c; color-scheme: dark }
 * { box-sizing: border-box }
 body { background: var(--bg); color: var(--fg); font: 16px/1.5 var(--f-body); padding-inline: 16px; padding-block: 20px 40px }
 .wrap { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px }
 [hidden] { display: none !important }
 header h1 { font: 700 clamp(26px, 4vw, 36px)/1.1 var(--f-display); margin: 0; text-wrap: balance }
-header p { margin: 6px 0 0; color: var(--muted); max-width: 70ch }
 .main { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 24px; align-items: start }
 @media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr) } }
 
@@ -69,7 +72,7 @@ header p { margin: 6px 0 0; color: var(--muted); max-width: 70ch }
 .sq:focus-visible { outline: 3px solid #2563eb; outline-offset: -3px; z-index: 2 }
 .sanIn { width: 9em }
 .evalChart svg { display: block; width: 100%; height: 90px; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; background: #403d39 }
-.mv .nag { margin-left: 1px; font-weight: 700 } .nag.i { color: #56b4e9 } .nag.m { color: #e69f00 } .nag.b { color: #d55e00 }
+.mv .nag { margin-left: 1px; font-weight: 700 } .nag.i { color: var(--nag-i) } .nag.m { color: var(--nag-m) } .nag.b { color: var(--nag-b) } .mv.cur .nag { color: inherit }
 .importBox { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px }
 .importBox summary { cursor: pointer; font-weight: 600 }
 #studyCtl button { min-width: 44px; min-height: 40px } #studyCtl .ply { min-width: 5ch } #studyCtl { flex-wrap: nowrap } #studyCtl input { flex: 1 1 40px; width: 40px; min-width: 0 }
@@ -180,7 +183,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
 <div class="wrap">
   <header>
     <h1>Tabuleiro da Luna</h1>
-    <p id="intro"></p>
   </header>
 
   <div class="main">
@@ -209,6 +211,8 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
       </div>
       <div class="controls">
         <button id="bFlip">Girar tabuleiro</button>
+        <button id="bReview" class="primary" hidden>Rever partida</button>
+        <span class="note" id="resumeNote" role="status" hidden></span>
       </div>
     </div>
 
@@ -1117,10 +1121,9 @@ const TERM = { checkmate: 'xeque-mate', stalemate: 'afogamento', insufficient_ma
 const $ = id => document.getElementById(id);
 const lunaName = () => DATA.best.version || DATA.best.id;
 const boardEl = $('board');
-let flipped = false, mode = 'sf';
+let flipped = false, mode = 'sf', stateReady = false; // stateReady: só guarda depois de retomar
 const isReplay = () => mode === 'sf';
 const SF = DATA.stockfish;
-$('intro').textContent = `Partidas reais da Luna, rodadas com o código do repositório no motor próprio: ${SF.games.length} partidas contra o Stockfish 16 limitado (${DATA.rating_label})${SF.games3190 ? ` e mais ${SF.games3190.length} contra o Stockfish no nível máximo (3190)` : ''}. As partidas contra o Stockfish foram jogadas pela ${SF.luna || lunaName()}${SF.luna3190 && SF.games3190 ? ` (as do nível máximo, pela ${SF.luna3190})` : ''}. Nas abas Jogar e Estudo quem joga é a Luna oficial, ${lunaName()}, com a mesma avaliação e busca do Python.`;
 
 // ---------- desenho do tabuleiro ----------
 // Aviso sobre o tabuleiro: xeque-mate em qualquer aba; nas outras terminações, só na aba Jogar
@@ -1228,7 +1231,7 @@ function setEvalBar(cp, mateFor) {
     : (cp >= 0 ? '+' : '−') + (Math.abs(cp) / 100).toFixed(2) + ', chance de vitória das brancas ' + Math.round(win) + '%'));
 }
 
-function staleEvalBar() { $('evalBar').classList.add('stale'); }
+function staleEvalBar() { const bar = $('evalBar'); bar.classList.add('stale'); bar.classList.toggle('flip', flipped); }
 
 // ---------- teclado e leitor de tela (S6.10) ----------
 const PIECE_NAME = { P: ['peão', 'o'], N: ['cavalo', 'o'], B: ['bispo', 'o'], R: ['torre', 'a'], Q: ['dama', 'a'], K: ['rei', 'o'] };
@@ -1358,6 +1361,7 @@ function go(i) {
   document.querySelectorAll('#moveList .mv').forEach(el => el.classList.toggle('cur', +el.dataset.i === cur));
   const el = document.querySelector('#moveList .mv.cur');
   if (el) { const box = $('moveList'); const t = el.offsetTop - box.offsetTop; if (t < box.scrollTop || t > box.scrollTop + box.clientHeight - 30) box.scrollTop = t - 60; }
+  saveState();
 }
 function setPlayers() {
   let w, bl;
@@ -1418,7 +1422,7 @@ const POINTS = { win: 5, resignBonus: 1, draw: 2, loss: -1 };
 // Mesmo critério de rating/resign.py (PR #14, padrão do lichess-bot): avaliação da raiz <= -1000 cp
 // (ou mate contra ela) em 3 lances seguidos dela, checada depois de escolher o lance e antes de jogá-lo
 const RESIGN_SCORE = -1000, RESIGN_MOVES = 3;
-const play = { b: new Board(), game: 1, side: 1, sel: -1, thinking: false, sans: [], over: null, token: 0, low: 0, wait: 0, timer: null, armed: null };
+const play = { b: new Board(), game: 1, side: 1, sel: -1, thinking: false, sans: [], over: null, token: 0, low: 0, wait: 0, timer: null, armed: null, flipped: false };
 let tally = { w: 0, d: 0, l: 0, pts: 0 };
 try { tally = JSON.parse(localStorage.getItem('luna-placar')) || tally; } catch (e) {}
 
@@ -1445,7 +1449,10 @@ function renderScore() {
     `Placar da Luna contra você nesta página: <b>${tally.w}V ${tally.d}E ${tally.l}D</b>, <b>${tally.pts >= 0 ? '+' : ''}${tally.pts}</b> pontos (vitória +5, mais 1 de bônus se o adversário desistir; empate +2; derrota −1).`;
 }
 function renderPlay() {
+  saveState(); // antes da saída: a Luna também joga com outra aba aberta
+  $('bReview').hidden = mode !== 'play' || !play.over || !play.sans.length;
   if (mode !== 'play') return;
+  play.flipped = flipped;
   const b = play.b, yourTurn = !play.over && !play.thinking && (play.side === 0 || b.turn === play.side);
   let targets = null;
   if (play.sel >= 0) targets = new Set(b.legalMoves().filter(m => m.from === play.sel).map(m => m.to));
@@ -1675,8 +1682,7 @@ $('bResign').onclick = () => {
 function newGame() {
   cancelLuna(); disarm();
   play.game = (play.game || 0) + 1; play.b = new Board(); play.sans = []; play.sel = -1; play.over = null; play.low = 0; play.lowAt = -1; play.ext = 0; $('lunaTime').textContent = ''; play.side = +$('selSide').value;
-  if (play.side === -1 && !flipped) flipped = true;
-  if (play.side === 1 && flipped) flipped = false;
+  if (play.side !== 0) flipped = play.side === -1;
   renderPlay(); maybeLuna();
 }
 $('bNew').onclick = newGame;
@@ -1693,12 +1699,14 @@ function setMode(m) {
   $('pSf').hidden = m !== 'sf'; $('pPlay').hidden = m !== 'play'; $('pStudy').hidden = m !== 'study'; $('pTac').hidden = m !== 'tactic';
   $('pGame').hidden = m !== 'sf'; $('replayCtl').hidden = m !== 'sf'; $('studyCtl').hidden = m !== 'study';
   if (prev === 'study' && m !== 'study') stopHint();
+  if (prev !== 'study') study.barOf = -1; // a barra ainda mostra a avaliação de outra aba
   stop();
-  if (m === 'sf' && prev !== 'sf') loadGame(fromSf(sfList()[+$('selSf').value]));
-  else if (m === 'play') { flipped = play.side === -1; renderPlay(); }
+  if (m === 'sf' && prev !== 'sf') { const at = cur; loadGame(fromSf(sfList()[+$('selSf').value])); go(at); }
+  else if (m === 'play') { flipped = play.flipped; renderPlay(); if (!play.thinking) maybeLuna(); } // partida retomada na vez da Luna
   else if (m === 'study') { flipped = study.flipped; renderStudy(); }
-  else if (m === 'tactic') { if (!tac.pos) nextTactic(); else renderTactic(); }
+  else if (m === 'tactic') { if (!tac.pos) nextTactic(); else { flipped = tac.flipped; renderTactic(); } }
   else go(cur);
+  $('bReview').hidden = m !== 'play' || !play.over || !play.sans.length;
 }
 $('tSf').onclick = () => setMode('sf');
 $('tPlay').onclick = () => setMode('play');
@@ -1720,9 +1728,10 @@ function drawArrow(a) {
     `<polygon points="${x2 - ux * .08},${y2 - uy * .08} ${hx + px},${hy + py} ${hx - px},${hy - py}" fill="#15781b" fill-opacity=".8"/>`;
 }
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-const study = { setup: new Board(START_FEN), b: null, line: [], sans: [], game: null, hints: new Map(), edit: true, tool: 'move', pick: -1, sel: -1, flipped: false, hint: null, hintKey: '', worker: null, job: 0 };
+const study = { setup: new Board(START_FEN), b: null, line: [], sans: [], game: null, hints: new Map(), edit: true, tool: 'move', pick: -1, sel: -1, flipped: false, hint: null, hintKey: '', worker: null, job: 0, origin: 0, barOf: -1 };
 // study.line/sans guardam a linha inteira e o lance atual é study.b.stack.length: voltar não apaga nada.
 // study.game é a partida importada, para voltar a ela depois de testar outro lance.
+// study.origin muda a cada posição ou partida carregada; study.barOf é a origem da avaliação que está na barra.
 const TOOLS = ['K', 'Q', 'R', 'B', 'N', 'P'];
 (function palette() {
   const box = $('palette');
@@ -1769,6 +1778,7 @@ function studyValid() { return !setupProblems(study.setup).length; }
 function renderStudy() {
   if (mode !== 'study') return;
   study.flipped = flipped;
+  saveState();
   const edit = study.edit, b = studyBoard();
   study.hint = study.hints.get(hintKey()) || study.hint; // posição já calculada: não pensa de novo
   $('sEdit').setAttribute('aria-pressed', edit); $('sAnalyze').setAttribute('aria-pressed', !edit);
@@ -1800,7 +1810,7 @@ function renderStudy() {
     const ply = b.stack.length, off = blackFirst ? 1 : 0;
     const sans = blackFirst ? ['…', ...study.sans] : study.sans;
     sans.forEach((s, i) => {
-      if (i % 2 === 0) { const n = document.createElement('span'); n.className = 'n'; n.textContent = (i / 2 + 1) + '.'; ml.appendChild(n); }
+      if (i % 2 === 0) { const n = document.createElement('span'); n.className = 'n'; n.textContent = (i / 2 + study.setup.full) + '.'; ml.appendChild(n); }
       const m = document.createElement('span'), at = i + 1 - off; m.textContent = s; ml.appendChild(m);
       if (!at) return;
       m.className = 'mv' + (at === ply ? ' cur' : ''); m.tabIndex = 0; if (at === ply) m.setAttribute('aria-current', 'true');
@@ -1941,10 +1951,19 @@ $('sStart').onclick = () => { loadSetup(START_FEN); };
 $('sClear').onclick = () => { loadSetup('8/8/8/8/8/8/8/8 w - - 0 1'); };
 function loadSetup(fen) {
   const b = new Board(fen);
-  study.setup = b; study.pick = study.sel = -1; study.edit = true; study.root = '';
+  const { ep, half, full } = b;
+  study.setup = b; study.pick = study.sel = -1; study.edit = true; study.root = ''; study.origin++;
   $('sTurn').value = b.turn;
   for (const k of 'KQkq') $('c' + k).checked = b.castling.includes(k);
-  refreshSetup(); renderStudy();
+  refreshSetup();
+  // refreshSetup zera estes campos porque serve à montagem à mão; os de uma FEN pronta valem
+  b.half = half || 0; b.full = full || 1; b.ep = epOk(b, ep) ? ep : -1; b.keys = [b.key()];
+  renderStudy();
+}
+// Casa de en passant coerente: fileira certa, vazia, com o peão que acabou de avançar logo à frente
+function epOk(b, ep) {
+  if (!(ep >= 0) || ep >> 3 !== (b.turn === 1 ? 5 : 2)) return false;
+  return !b.sq[ep] && !b.sq[ep + 8 * b.turn] && b.sq[ep - 8 * b.turn] === -P * b.turn;
 }
 $('sReset').onclick = () => { study.root = ''; startAnalysis(); };
 $('sCopySetup').onclick = () => copyText(study.setup.fen(), 'setupStatus');
@@ -1982,7 +2001,16 @@ function playNames() {
 }
 $('bCopyPgn').onclick = () => { const [w, b] = playNames(); copyText(pgnText(play.sans, START_FEN, w, b, playResult()), 'playStatus'); };
 $('bCopyFen').onclick = () => copyText(play.b.fen(), 'playStatus');
-$('bToStudy').onclick = () => { setMode('study'); loadSetup(play.b.fen()); };
+// Leva a partida inteira ao Estudo, do lado em que você jogou. Terminada, abre no começo, para rever; em andamento, no lance atual.
+function playToStudy() {
+  const line = play.b.stack.map(u => u.m), sans = [...play.sans], side = play.flipped;
+  setMode('study'); flipped = side;
+  loadSetup(START_FEN); startAnalysis();
+  study.line = line; study.sans = sans; study.game = line.length ? { line, sans } : null;
+  if (play.over || !line.length) renderStudy(); else studyGo(line.length);
+  $('importStatus').textContent = line.length ? `Sua partida: ${line.length} meios-lances. Use as setas abaixo do tabuleiro ou toque num lance da lista.` : '';
+}
+$('bToStudy').onclick = $('bReview').onclick = playToStudy;
 $('sCopyPgn').onclick = () => { if (study.b) copyText(pgnText(study.sans, study.setup.fen(), 'Brancas', 'Pretas', '*'), 'studyStatus'); };
 $('sCopyFen').onclick = () => { if (study.b) copyText(study.b.fen(), 'studyStatus'); };
 
@@ -2022,15 +2050,17 @@ function requestHint() {
 }
 function renderHint() {
   const box = $('hintBox');
-  staleEvalBar(); // mantém a avaliação anterior até a nova chegar
-  if (!$('chkHint').checked) { box.hidden = true; return; }
+  if (!$('chkHint').checked) { setEvalBar(null); box.hidden = true; return; }
   box.hidden = false;
-  if (study.edit && !studyValid()) { box.innerHTML = '<span class="note">Monte uma posição válida para a Luna sugerir um lance.</span>'; return; }
+  if (study.edit && !studyValid()) { setEvalBar(null); box.innerHTML = '<span class="note">Monte uma posição válida para a Luna sugerir um lance.</span>'; return; }
   const b = studyBoard(), key = hintKey();
-  if (b.outcome(true)) { box.innerHTML = '<span class="note">A partida já terminou nesta posição.</span>'; return; }
+  const end = b.outcome(true);
+  if (end) { setEvalBar(end.winner, end.winner ? '#' : null); study.barOf = study.origin; box.innerHTML = '<span class="note">A partida já terminou nesta posição.</span>'; return; }
   const h = study.hint;
   if (!h || h.key !== key) {
     requestHint();
+    // Mantém a avaliação anterior, esmaecida, até a nova chegar; mas nunca a de outra partida ou posição
+    if (study.barOf === study.origin) staleEvalBar(); else setEvalBar(null);
     if (!study.tick) study.tick = setInterval(() => {
       if (!study.pending || mode !== 'study') { clearInterval(study.tick); study.tick = null; return; }
       const el = $('thinkSec'); if (el) el.textContent = Math.floor((Date.now() - study.since) / 1000);
@@ -2045,6 +2075,7 @@ function renderHint() {
   else ev = `${white >= 0 ? '+' : '−'}${(Math.abs(white) / 100).toFixed(2)} (a favor das ${white >= 0 ? 'brancas' : 'pretas'})`;
   if (Math.abs(h.score) >= MATE_SCORE - MAX_PLY) { const n = Math.ceil((MATE_SCORE - Math.abs(h.score)) / 2); setEvalBar(white, white > 0 ? n : -n); }
   else setEvalBar(white);
+  study.barOf = study.origin;
   // Numeração dos lances da linha a partir do lance atual
   let n = b.full, w = b.turn === 1, txt = '';
   h.sans.forEach((s, i) => { if (w) txt += `${n}. ${s} `; else txt += (i === 0 ? `${n}… ` : '') + `${s} `; if (!w) n++; w = !w; });
@@ -2057,7 +2088,7 @@ loadSetup(START_FEN);
 // ---------- ache a tática (S6.6) ----------
 // Baralhos em DATA.taticas (tools/taticas_tabuleiro.py): fen, bm (lances certos em UCI), id, info.
 const TAC = DATA.taticas || { luna: [], lichess: [], wac: [] };
-const tac = { deck: 'luna', order: [], k: -1, pos: null, b: null, sel: -1, state: 'solve', tries: 0, shown: false, ok: 0, done: 0, seen: new Set() };
+const tac = { deck: 'luna', order: [], k: -1, pos: null, b: null, sel: -1, state: 'solve', tries: 0, shown: false, arrow: false, flipped: false, ok: 0, done: 0, seen: new Set() };
 function tacDeck() {
   const all = TAC[tac.deck] || [];
   if (tac.deck !== 'lichess') return all;
@@ -2077,17 +2108,18 @@ function nextTactic() {
   loadTactic(deck[tac.order[tac.k]]);
 }
 function loadTactic(p) {
-  tac.pos = p; tac.b = new Board(p.fen); tac.sel = -1; tac.state = 'solve'; tac.tries = 0; tac.shown = false;
+  tac.pos = p; tac.b = new Board(p.fen); tac.sel = -1; tac.state = 'solve'; tac.tries = 0; tac.shown = tac.arrow = false;
   flipped = tac.b.turn === -1;
   $('tacStatus').textContent = `Vez das ${tac.b.turn === 1 ? 'brancas' : 'pretas'}: ache o melhor lance.`;
   renderTactic();
 }
 function tacArrow() {
-  if (!tac.pos || !(tac.shown || tac.state === 'ok')) return null;
+  if (!tac.pos || !(tac.arrow || tac.state === 'ok')) return null;
   const u = tac.pos.bm[0]; return { from: uciSq(u, 0), to: uciSq(u, 2) };
 }
 function renderTactic() {
   if (mode !== 'tactic') return;
+  tac.flipped = flipped;
   $('bandRow').hidden = tac.deck !== 'lichess';
   if (!tac.pos) { boardEl.innerHTML = ''; $('tacInfo').textContent = 'Nenhuma posição neste baralho.'; return; }
   const b = tac.b, solving = tac.state === 'solve';
@@ -2098,8 +2130,9 @@ function renderTactic() {
   const deckName = { luna: 'Erro da Luna', lichess: 'Problema do Lichess', wac: 'Win at Chess' }[tac.deck];
   $('tacInfo').innerHTML = `<div class="note">${deckName} · ${tac.k + 1} de ${tacDeck().length}${tac.pos.id ? ' · ' + tac.pos.id : ''}</div>` +
     (tac.pos.info ? `<div class="note">${tac.pos.info}</div>` : '');
-  $('tacScore').textContent = tac.done ? `Nesta página: ${tac.ok} de ${tac.done} resolvidas de primeira.` : '';
+  $('tacScore').textContent = tac.done ? `Seu placar: ${tac.ok} de ${tac.done} resolvidas de primeira.` : '';
   $('tacRetry').disabled = solving && !b.stack.length;
+  saveState();
 }
 function tacMove(m) {
   const b = tac.b, ok = tac.pos.bm.includes(m.uci), san = b.san(m);
@@ -2136,16 +2169,16 @@ function tacTyped() {
 }
 $('tacSanGo').onclick = tacTyped;
 $('tacSan').addEventListener('keydown', e => { if (e.key === 'Enter') tacTyped(); });
-$('tacRetry').onclick = () => { if (!tac.pos) return; tac.b = new Board(tac.pos.fen); tac.sel = -1; tac.state = 'solve'; $('tacStatus').textContent = 'De novo: ache o melhor lance.'; renderTactic(); };
+$('tacRetry').onclick = () => { if (!tac.pos) return; tac.b = new Board(tac.pos.fen); tac.sel = -1; tac.state = 'solve'; tac.arrow = false; $('tacStatus').textContent = 'De novo: ache o melhor lance.'; renderTactic(); };
 $('tacSolve').onclick = () => {
   if (!tac.pos) return;
-  tac.shown = true; tac.b = new Board(tac.pos.fen); tac.state = 'solve';
+  tac.shown = tac.arrow = true; tac.b = new Board(tac.pos.fen); tac.state = 'solve';
   const sols = tac.pos.bm.map(u => { const m = tac.b.legalMoves().find(x => x.uci === u); return m ? tac.b.san(m) : u; });
   $('tacStatus').textContent = `Solução: ${sols.join(' ou ')}.`;
   renderTactic();
 };
 $('tacNext').onclick = nextTactic;
-$('tacToStudy').onclick = () => { if (tac.pos) { setMode('study'); loadSetup(tac.pos.fen); } };
+$('tacToStudy').onclick = () => { if (tac.pos) { const side = tac.flipped; setMode('study'); flipped = side; loadSetup(tac.pos.fen); } };
 $('selDeck').onchange = e => { tac.deck = e.target.value; shuffleTac(); nextTactic(); };
 $('selBand').onchange = () => { shuffleTac(); nextTactic(); };
 
@@ -2183,9 +2216,89 @@ $('selBand').onchange = () => { shuffleTac(); nextTactic(); };
   $('lunaInfo').textContent = `Você joga contra a ${lunaName()}, a Luna oficial, com a avaliação e a busca do Python portadas para o navegador e conferidas contra o código original (mesmos lances, escores e número de posições nas 40 posições de teste). A busca é a das partidas oficiais da luna-v7: aprofundamento iterativo com tabela de transposição e history mantidas entre os lances, lances killer, PVS, LMR, poda por lance nulo, quiescência só com capturas e troca estática (SEE), e extensão em xeque. Ela pensa até 20 s por lance, para antes quando o lance está claro e pode ir até 40 s em até 5 lances por partida, quando a busca está instável. O primeiro lance é sempre 1.e4 de brancas e 1...c6 de pretas. A força depende do aparelho, porque o limite é de tempo: num computador, o navegador calcula perto do PyPy das partidas oficiais; num celular, bem menos, e ela joga mais fraco.`;
 })();
 
-// ---------- início: aba Estudo, com a sugestão da Luna ligada ----------
-mode = 'play'; renderPlay();
-setMode('study');
+// ---------- guardar e retomar ----------
+// Tudo o que se perderia ao recarregar fica no localStorage: a aba aberta, a partida, o estudo, a posição no
+// replay e as táticas. Grava a cada mudança, porque o celular pode descarregar a página sem aviso. As posições
+// são refeitas a partir dos lances; o que não bater com as regras ou com os dados desta versão é descartado.
+const STATE_KEY = 'luna-estado';
+const uciOf = line => line.map(m => m.uci);
+function saveState() {
+  if (!stateReady) return;
+  const st = {
+    v: 1, mode,
+    sf: { set: $('selSfSet').value, i: +$('selSf').value, cur },
+    play: { side: play.side, moves: uciOf(play.b.stack.map(u => u.m)), over: play.over, low: play.low, lowAt: play.lowAt, ext: play.ext || 0, flipped: play.flipped, depth: $('selDepth').value },
+    study: { setup: study.setup.fen(), edit: study.edit, root: study.root, line: uciOf(study.line), ply: study.b ? study.b.stack.length : 0, game: study.game && uciOf(study.game.line), flipped: study.flipped, hint: $('chkHint').checked },
+    tac: { deck: tac.deck, band: $('selBand').value, order: tac.order, k: tac.k, fen: tac.pos && tac.pos.fen, moves: tac.b ? uciOf(tac.b.stack.map(u => u.m)) : [], state: tac.state, tries: tac.tries, shown: tac.shown, arrow: tac.arrow, flipped: tac.flipped, status: $('tacStatus').textContent, ok: tac.ok, done: tac.done, seen: [...tac.seen] },
+  };
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(st)); } catch (e) {}
+}
+// Refaz a linha lance a lance; null se algum lance não for legal
+function replayLine(fen, ucis) {
+  const b = new Board(fen), line = [], sans = [];
+  for (const u of ucis) {
+    const m = b.legalMoves().find(x => x.uci === u); if (!m) return null;
+    line.push(m); sans.push(b.san(m)); b.push(m);
+  }
+  return { b, line, sans };
+}
+const pick = (id, v) => { if ([...$(id).options].some(o => o.value === String(v))) $(id).value = v; };
+const RESTORE = {
+  sf(s) {
+    if (SF.games3190) pick('selSfSet', s.set);
+    fillSf(); pick('selSf', s.i); cur = s.cur;
+  },
+  play(s) {
+    const r = replayLine(START_FEN, s.moves); if (!r) return;
+    play.b = r.b; play.sans = r.sans; play.side = s.side; play.over = s.over; play.low = s.low; play.lowAt = s.lowAt; play.ext = s.ext; play.flipped = s.flipped;
+    pick('selSide', s.side); pick('selDepth', s.depth);
+  },
+  study(s) {
+    $('chkHint').checked = s.hint;
+    loadSetup(s.setup); study.flipped = s.flipped;
+    const r = s.root && replayLine(s.root, s.line); if (!r) return;
+    const g = s.game && replayLine(s.root, s.game);
+    study.root = s.root; study.b = r.b; study.line = r.line; study.sans = r.sans; study.game = g ? { line: g.line, sans: g.sans } : null;
+    study.edit = s.edit;
+    while (study.b.stack.length > s.ply) study.b.pop();
+  },
+  tac(s) {
+    tac.ok = s.ok; tac.done = s.done; tac.seen = new Set(s.seen);
+    if (TAC[s.deck]) { tac.deck = s.deck; $('selDeck').value = s.deck; }
+    pick('selBand', s.band);
+    const deck = tacDeck(), p = deck[s.order[s.k]];
+    if (s.order.length !== deck.length || !p || p.fen !== s.fen) return; // baralho mudou: sorteia de novo
+    const r = replayLine(p.fen, s.moves); if (!r) return;
+    Object.assign(tac, { order: s.order, k: s.k, pos: p, b: r.b, state: s.state, tries: s.tries, shown: s.shown, arrow: s.arrow, flipped: s.flipped });
+    $('tacStatus').textContent = s.status;
+  },
+};
+function restoreState() {
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(STATE_KEY)); } catch (e) {}
+  if (!st || st.v !== 1) return null;
+  // Uma parte estragada não impede as outras
+  for (const k in RESTORE) try { RESTORE[k](st[k]); } catch (e) { console.warn('estado não retomado: ' + k, e); }
+  return st.mode;
+}
+const canStore = (() => { try { localStorage.setItem('luna-teste', '1'); localStorage.removeItem('luna-teste'); return true; } catch (e) { return false; } })();
+function resumeText() {
+  if (!canStore) return 'Este aplicativo não deixa guardar a partida: copie o PGN antes de sair.';
+  if (mode === 'play' && play.sans.length) return play.over ? 'Sua última partida.' : `Partida retomada no lance ${play.b.full}.`;
+  if (mode === 'study' && study.line.length) return 'Estudo retomado.';
+  if (mode === 'tactic' && tac.done) return 'Tática retomada.';
+  return '';
+}
+$('selDepth').onchange = saveState;
+
+// ---------- início: a última atividade; na primeira visita, aba Estudo com a sugestão da Luna ligada ----------
+mode = 'play';
+const lastMode = restoreState();
+setMode(['sf', 'play', 'study', 'tactic'].includes(lastMode) ? lastMode : 'study');
+stateReady = true; saveState();
+$('resumeNote').textContent = resumeText(); $('resumeNote').hidden = !resumeText();
+// O aviso some no primeiro toque; no clique, e não ao encostar o dedo, para nada mudar de lugar sob ele
+if (canStore) document.addEventListener('click', () => { $('resumeNote').hidden = true; }, { once: true });
 // Ganchos para os testes automáticos da página
 window.__tab = { play, doMove, tac, TAC, get mode() { return mode; } };
 })();
