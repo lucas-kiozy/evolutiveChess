@@ -12,7 +12,7 @@ const mv = async (pg, a, b) => { await tap(pg, a); await tap(pg, b); };
 const pieceAt = (pg, t) => pg.evaluate(s => { const e = document.querySelector(`#board .sq[data-sq="${s}"] .pc`); return e ? e.className.replace('pc ', '') : ''; }, sq(t));
 const text = (pg, s) => pg.evaluate(x => document.querySelector(x).textContent.trim(), s);
 const bottomFile = pg => pg.evaluate(() => document.querySelector('#board .coord.f').textContent); // 'a' = brancas embaixo
-const bar = pg => pg.evaluate(() => { const b = document.getElementById('evalBar'); return b.style.visibility === 'hidden' ? null : b.querySelector('.num').textContent; });
+const bar = pg => pg.evaluate(() => { const b = document.getElementById('evalBar'); return b.style.visibility === 'hidden' || b.classList.contains('empty') ? null : b.querySelector('.num').textContent; });
 const sans = (pg, box) => pg.evaluate(b => [...document.querySelectorAll(b + ' .mv')].map(e => e.textContent), box);
 const lunaMoved = (pg, n) => pg.waitForFunction(k => __tab.play.sans.length >= k && !__tab.play.thinking, n, { timeout: 60000 });
 const importar = async (pg, t) => { await pg.evaluate(() => { document.getElementById('importBox').open = true; }); await pg.fill('#sImport', t); await pg.tap('#sLoad'); };
@@ -37,7 +37,7 @@ const TESTS = {
     // Abrir no Estudo no meio da partida: todos os lances, no lance atual
     await pg.tap('#bToStudy');
     check(await text(pg, '#nLbl') === '5/5' && await bottomFile(pg) === 'h', 'partida em andamento no Estudo: ' + await text(pg, '#nLbl'));
-    check((await sans(pg, '#studyMoves')).join(' ') === (await pg.evaluate(() => __tab.play.sans.join(' '))), 'lances iguais no Estudo');
+    check((await sans(pg, '#studyMoves')).join(' ') === (await pg.evaluate(() => __tab.play.sans.map(__tab.pt).join(' '))), 'lances iguais no Estudo');
     // A Luna responde com outra aba aberta e isso também fica guardado
     await pg.tap('#tPlay'); await mv(pg, 'a7', 'a6'); await pg.tap('#tSf'); await lunaMoved(pg, 7); await pg.reload();
     check(await pg.evaluate(() => __tab.mode) === 'sf' && await pg.evaluate(() => __tab.play.sans.length) === 7, 'lance da Luna em segundo plano guardado');

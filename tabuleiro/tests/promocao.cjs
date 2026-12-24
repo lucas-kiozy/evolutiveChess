@@ -61,7 +61,7 @@ async function playUntilPromotion(pg, flipped) {
       check(await pieceAt(pg, 'a8') === 'wN', `[${tag}] promoção para cavalo não pôs cavalo em a8 (achou ${await pieceAt(pg, 'a8')})`);
       check(!(await picker(pg)).visible, `[${tag}] seletor ficou aberto depois da escolha`);
       const lances = await pg.textContent('#playMoves');
-      check(lances.includes('bxa8=N'), `[${tag}] lance não anotado como bxa8=N: ${lances}`);
+      check(lances.includes('bxa8=C'), `[${tag}] lance não anotado como bxa8=C: ${lances}`);
       check(errs.length === 0, `[${tag}] erros de JS: ${errs.join('; ')}`);
       await pg.close();
     }

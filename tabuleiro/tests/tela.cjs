@@ -101,7 +101,7 @@ const TESTS = {
   },
   async sugestaoETaticas(pg) {
     await pg.goto(URL); await importar(pg, '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1');
-    await pg.waitForFunction(() => document.getElementById('hintLine').textContent.includes('Luna sugere Ra8# (mate em 1)'), null, { timeout: 60000 });
+    await pg.waitForFunction(() => document.getElementById('hintLine').textContent.includes('Luna sugere Ta8# (mate em 1)'), null, { timeout: 60000 });
     await mv(pg, 'a1', 'a8'); check(await pg.isHidden('#hintLine') && (await text(pg, '#studyStatus')).includes('xeque-mate'), 'sem sugestão depois do mate');
     await pg.tap('#tTac'); check(await pg.isHidden('#hintLine') && await pg.isHidden('#studyStatus'), 'estado do Estudo não vaza para outra aba');
     const cls = () => pg.evaluate(() => document.getElementById('tacStatus').className);
