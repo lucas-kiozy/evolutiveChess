@@ -81,7 +81,7 @@ const TESTS = {
     await pg.fill('#studySan', 'exd6'); await pg.tap('#studySanGo'); check(await pieceAt(pg, 'd6') === '', 'exd6 sem peão recusado');
     // Montagem pela metade
     await pg.tap('#sEdit'); await pg.tap('#sClear'); await pg.tap('#palette [data-tool=Q]'); await tap(pg, 'd4'); await pg.reload();
-    check(await pieceAt(pg, 'd4') === 'wQ' && await pg.getAttribute('#sEdit', 'aria-pressed') === 'true', 'montagem retomada');
+    check(await pieceAt(pg, 'd4') === 'wQ' && await pg.isVisible('#palette'), 'montagem retomada');
   },
   async barra(pg) {
     await pg.goto(URL);

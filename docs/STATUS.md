@@ -1,6 +1,6 @@
 # Relatório de status do projeto
 
-**Última atualização:** 2026-12-24 (tabuleiro guarda e retoma partida, estudo e táticas)
+**Última atualização:** 2026-12-24 (tabuleiro: tela do celular)
 **Atualizado por:** agente de documentação ([.claude/agents/documentador.md](../.claude/agents/documentador.md))
 
 Este relatório é atualizado depois de cada alteração concluída no repositório. Itens de PRs ainda em revisão aparecem como `[~]` e só passam a `[x]` quando o PR é mergeado no `main`.
@@ -72,6 +72,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 | 2026-12-22 | Tabuleiro: a barra de vantagem não some mais entre os lances (pedido do Lucas). Ela sempre ocupa o mesmo lugar, então o tabuleiro não muda de tamanho entre lances nem entre abas, e mantém a avaliação anterior, esmaecida, até a nova chegar | 6 | [PR #62](https://github.com/lucas-kiozy/evolutiveChess/pull/62) |
 | 2026-12-24 | Tabuleiro, aba Estudo (pedido do Lucas): setas de início, voltar, avançar e fim logo abaixo do tabuleiro, com slider e lista de lances clicável, sem apagar a partida ao voltar; outro lance abre uma variante e "Voltar à partida importada" a desfaz. PGN e FEN entram pelo mesmo campo, "Importar PGN ou FEN", que reconhece o formato | 6 | [PR #63](https://github.com/lucas-kiozy/evolutiveChess/pull/63) |
 | 2026-12-24 | Tabuleiro, etapa 1 da avaliação de design e UX (escolha do Lucas): a partida, o estudo, a posição no replay e as táticas ficam guardados no aparelho e voltam no mesmo ponto ao reabrir; "Rever partida" e "Abrir no Estudo" levam todos os lances; a barra de vantagem não mostra mais a avaliação de outra posição; a FEN importada mantém o en passant e o número do lance; "Tentar de novo" esconde a seta da solução; marcas `?!`/`?`/`??` com contraste de pelo menos 4,5:1; sem o texto de introdução acima do tabuleiro (pedido do Lucas) (teste `tabuleiro/tests/retomar.cjs`) | 6 | [PR #64](https://github.com/lucas-kiozy/evolutiveChess/pull/64) |
+| 2026-12-24 | Tabuleiro, etapa 2 da avaliação de design e UX (aprovada pelo Lucas), tela do celular: abas no topo com nomes curtos (Estudo, Jogar, Partidas, Táticas); linha de estado e botões da aba colados no tabuleiro, na primeira tela a partir de 360x640; aviso com "Desfazer" depois de "Nova partida", trocar de lado, "Apagar os lances", importar ou abrir algo por cima do estudo; "Voltar lance" com a Luna pensando; o Estudo abre com as regras valendo e "Editar" monta a posição, com a paleta junto do tabuleiro e volta passo a passo (teste `tabuleiro/tests/tela.cjs`) | 6 | PR_LINK |
 
 ---
 
