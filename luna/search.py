@@ -255,7 +255,9 @@ class SearchConfig:
     # passar na SPRT.
     qs_evasions: bool = False
     # Lances quietos que dão xeque no primeiro meio-lance da quiescência (S2.1b). Só com
-    # ``qs_evasions``, senão o xeque seria avaliado parado. Desligada até passar na SPRT.
+    # ``qs_evasions``, senão o xeque seria avaliado parado. Reprovada como está (2026-12-24):
+    # gerar todos os lances quietos em cada folha derruba a busca de ~75 mil para 45 mil
+    # nós/s (PyPy) e custa quase 1 meio-lance a 3 s por lance.
     qs_checks: bool = False
     # SEE na ordenação da busca principal (fase 3 da revisão de 2026-12-21): capturas que
     # perdem material na troca estática saem do grupo das capturas e vão para depois dos
