@@ -35,15 +35,16 @@ class LunaVersion:
     created: str
     notes: str = ""
     #: Opções da busca com que esta versão joga as partidas oficiais (``null_move``,
-    #: ``lmr``, ``pvs``, ``keep_tables``, ``qs_see``). ``search`` é a busca do treino que a
-    #: gerou. None (versões salvas antes de 2026-12-21) = ``LEGACY_OFFICIAL_FLAGS``.
+    #: ``lmr``, ``pvs``, ``keep_tables``, ``qs_see``...). ``search`` é a busca do treino que a
+    #: gerou. O que faltar (ou None, nas versões até a luna-v6.2) vem de
+    #: ``LEGACY_OFFICIAL_FLAGS``: opção que não existia quando a versão foi salva = desligada.
     official_search: Optional[dict] = None
 
     def official_flags(self) -> dict:
         """Opções da busca oficial desta versão, para ``promotion.official_search``."""
         from luna.promotion import LEGACY_OFFICIAL_FLAGS
 
-        return dict(self.official_search or LEGACY_OFFICIAL_FLAGS)
+        return {**LEGACY_OFFICIAL_FLAGS, **(self.official_search or {})}
 
     def to_dict(self) -> dict:
         d = {
