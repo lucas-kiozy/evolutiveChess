@@ -326,6 +326,7 @@ No `main` desde 2026-10-07 pelo [PR #4](https://github.com/lucas-kiozy/evolutive
 | 2026-12-17 | Próxima frente de força: a busca (tirar o teto de profundidade, LMR + PVS, quiescência com SEE), cada mudança aceita por SPRT por tempo e o pacote pela catraca; avaliação com Stockfish só depois, com novo aval | Lucas |
 | 2026-12-18 | Merge do PR #46 (busca sem teto) e o tabuleiro acompanha a busca oficial (PR #47, e depois o pacote de busca) | Lucas |
 | 2026-12-19 | A Luna com a busca nova (pesos da `luna-v6.2`) se chama `luna-v7` e vira a oficial | Lucas |
+| 2026-12-27 | A Luna com as quatro melhorias de busca (pesos da `luna-v7`) se chama `luna-v8` e vira a oficial | Lucas |
 
 ---
 
