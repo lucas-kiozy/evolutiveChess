@@ -104,17 +104,35 @@ OFFICIAL_NULL_MOVE = True
 #: 3 s por lance com a mesma luna-v6.2 dos dois lados: LMR + PVS + tabelas mantidas entre lances
 #: deu +45 ± 12 Elo (SPRT [0, +10], 632 partidas) e, por cima, a quiescência só com capturas,
 #: SEE e poda delta deu +26 ± 8 Elo (1.244 partidas). Etapa oficial: luna-treinos/catraca-busca/.
-OFFICIAL_SEARCH_FLAGS = {"lmr": True, "pvs": True, "keep_tables": True, "qs_see": True}
+#: As quatro últimas são o pacote da luna-v8, aceito em 2026-12-27 contra a busca da luna-v7 com
+#: os mesmos pesos: +22 ± 8 Elo a 3 s por lance (1.466 partidas) e +50 ± 20 Elo na etapa
+#: oficial, a 20 s (204 partidas, H1; luna-treinos/catraca-busca2/).
+OFFICIAL_SEARCH_FLAGS = {
+    "lmr": True,
+    "pvs": True,
+    "keep_tables": True,
+    "qs_see": True,
+    "qs_evasions": True,
+    "order_see": True,
+    "time_parity": True,
+    "tt_fixed": True,
+}
 #: Opções da busca oficial de uma versão salva sem o campo ``busca_oficial`` (todas até a
 #: luna-v6.2): lance nulo ligado, sem LMR, PVS, tabelas mantidas nem SEE. É a busca da
 #: luna-v6.2 oficial de 2026-12-18 (sem teto), a mesma contra a qual a luna-v7 foi aprovada.
 #: Até a revisão de 2026-12-21 (S4.4), qualquer versão carregada jogava com a busca da v7.
+#: Também completa o ``busca_oficial`` das versões salvas antes de uma opção existir: a opção
+#: que falta fica desligada, e a versão continua jogando como foi medida.
 LEGACY_OFFICIAL_FLAGS = {
     "null_move": True,
     "lmr": False,
     "pvs": False,
     "keep_tables": False,
     "qs_see": False,
+    "qs_evasions": False,
+    "order_see": False,
+    "time_parity": False,
+    "tt_fixed": False,
 }
 #: Profundidade fixa usada até 2026-10-31 (luna-v2 a luna-v4 foram medidas assim).
 OFFICIAL_DEPTH = 3
@@ -130,9 +148,9 @@ def official_search(
 
     Com ``time_limit`` (teto normal, em segundos) a busca usa o orçamento de tempo
     ``budget`` (padrão ``OFFICIAL_BUDGET``) com esse teto. None ou 0 = sem limite.
-    ``flags`` são as opções da busca (``null_move``, ``lmr``, ``pvs``, ``keep_tables``,
-    ``qs_see``), em geral o ``busca_oficial`` da versão (``LunaVersion.official_flags``);
-    None = as da busca oficial atual."""
+    ``flags`` são as opções da busca (``null_move`` e as de ``OFFICIAL_SEARCH_FLAGS``), em
+    geral o ``busca_oficial`` da versão (``LunaVersion.official_flags``); None = as da busca
+    oficial atual."""
     time_limit = time_limit or None
     tb = replace(budget or OFFICIAL_BUDGET, move_time=time_limit) if time_limit else None
     opts = {"null_move": OFFICIAL_NULL_MOVE, **OFFICIAL_SEARCH_FLAGS, **(flags or {})}

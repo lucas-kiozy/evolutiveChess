@@ -25,11 +25,12 @@ chess = pytest.importorskip("chess")
 from luna.adapters import new_game  # noqa: E402
 from luna.adapters.chess_engine import SEE_VALUE, ChessEngineGame  # noqa: E402
 from luna.evaluation import MATE_SCORE, evaluate  # noqa: E402
+from luna.promotion import official_search  # noqa: E402
 from luna.search import SearchConfig, Searcher  # noqa: E402
 from luna.versions import load_version  # noqa: E402
 
 _TOOLS = Path(__file__).resolve().parents[2] / "tools"
-GENOME = load_version("luna-v7").genome
+GENOME = load_version("luna-v8").genome
 _SEE_INDEX = {"P": 1, "N": 2, "B": 3, "R": 4, "Q": 5}
 
 
@@ -129,18 +130,22 @@ def test_qs_see_sem_see_no_backend_da_erro():
 #: Assinatura da busca oficial, profundidade 3, nas 8 primeiras posições da bancada
 #: (``python tools/bench_busca.py --oficial 3`` usa as 40). Atualize só junto com uma
 #: mudança funcional da busca ou da avaliação aprovada em partidas.
-ASSINATURA_OFICIAL_D3 = "f4a4a50a1f9fcccd"
+ASSINATURA_OFICIAL_D3 = {"luna-v7": "f4a4a50a1f9fcccd", "luna-v8": "b1386b216d36c181"}
 
 
-def test_assinatura_da_busca_oficial():
+@pytest.mark.parametrize("nome", ["luna-v7", "luna-v8"])
+def test_assinatura_da_busca_oficial(nome, monkeypatch):
     sys.path.insert(0, str(_TOOLS))
     try:
         import bench_busca
     finally:
         sys.path.remove(str(_TOOLS))
     fens = json.loads(bench_busca.POSICOES.read_text(encoding="utf-8"))["fens"][:8]
+    flags = load_version(nome).official_flags()
+    busca = official_search(depth=3, time_limit=None, flags=flags)
+    monkeypatch.setattr(bench_busca, "busca", lambda oficial: busca)
     _, res = bench_busca.rodada(GENOME, fens, oficial=3)
-    assert bench_busca.assinatura(res) == ASSINATURA_OFICIAL_D3
+    assert bench_busca.assinatura(res) == ASSINATURA_OFICIAL_D3[nome]
 
 
 # Quiescência em xeque -------------------------------------------------------------------

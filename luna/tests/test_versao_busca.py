@@ -9,11 +9,24 @@ def _flags(config) -> dict:
     return {k: getattr(config, k) for k in LEGACY_OFFICIAL_FLAGS}
 
 
-def test_luna_v7_joga_com_a_busca_nova():
-    version = load_version("luna-v7")
+def test_luna_v8_joga_com_a_busca_nova():
+    version = load_version("luna-v8")
     assert version.official_flags() == {"null_move": True, **OFFICIAL_SEARCH_FLAGS}
+    player = player_from_version("luna-v8", time_limit=0)
+    assert _flags(player.searcher.config) == version.official_flags()
+
+
+def test_luna_v7_continua_com_a_busca_com_que_foi_medida():
+    """O ``busca_oficial`` da v7 não cita as opções da v8: elas ficam desligadas."""
+    version = load_version("luna-v7")
+    ligadas = {k for k, v in version.official_flags().items() if v}
+    assert ligadas == {"null_move", "lmr", "pvs", "keep_tables", "qs_see"}
     player = player_from_version("luna-v7", time_limit=0)
     assert _flags(player.searcher.config) == version.official_flags()
+
+
+def test_luna_v8_tem_os_pesos_da_luna_v7():
+    assert load_version("luna-v8").genome.genes == load_version("luna-v7").genome.genes
 
 
 def test_versao_antiga_joga_com_a_busca_de_antes_da_v7():
@@ -25,7 +38,7 @@ def test_versao_antiga_joga_com_a_busca_de_antes_da_v7():
 
 
 def test_busca_oficial_vai_e_volta_no_json():
-    version = load_version("luna-v7")
+    version = load_version("luna-v8")
     again = LunaVersion.from_dict(version.to_dict())
     assert again.official_search == version.official_search
     assert "busca_oficial" not in load_version("luna-v6.2").to_dict()
