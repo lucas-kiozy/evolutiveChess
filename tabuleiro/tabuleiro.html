@@ -971,6 +971,7 @@ const QS_EVASION_FLOOR = -2; // com qs_evasions, defesas de xeque até 2 meios-l
 // tamanho da tabela antiga), porque cada chave é um texto e a tabela maior pesaria no celular.
 const TT_BITS = 18;
 const EXTRA_START_FRACTION = 0.25;
+const RESCUE_DROP = 100, RESCUE_FRACTION = 0.05; // resgate na raiz (rescue)
 const CLOCK_EVERY = 256;
 const NULL_MIN_DEPTH = 3, NULL_REDUCTION = 2;
 const LMR_MIN_DEPTH = 3, LMR_FULL_MOVES = 4; // luna/search.py
@@ -1084,10 +1085,10 @@ class FixedTT {
 
 class Searcher {
   // cfg: depth, noise, schedule, extra_depth, budget, node_limit, null_move, heuristics, lmr, pvs, keep_tables,
-  // qs_see, qs_evasions, order_see, time_parity, tt_fixed
+  // qs_see, qs_evasions, order_see, time_parity, tt_fixed, rescue
   constructor(genes, cfg = {}, rand = Math.random) {
     this.g = withDefaults(genes);
-    this.cfg = { depth: 2, noise: 0, schedule: null, extra_depth: 0, budget: null, node_limit: null, null_move: false, heuristics: true, lmr: false, pvs: false, keep_tables: false, qs_see: false, qs_evasions: false, order_see: false, time_parity: false, tt_fixed: false, ...cfg };
+    this.cfg = { depth: 2, noise: 0, schedule: null, extra_depth: 0, budget: null, node_limit: null, null_move: false, heuristics: true, lmr: false, pvs: false, keep_tables: false, qs_see: false, qs_evasions: false, order_see: false, time_parity: false, tt_fixed: false, rescue: false, ...cfg };
     this.tablesSide = null; // lado da raiz das tabelas guardadas (keep_tables)
     this.qdepth = Math.trunc(cfg.quiescence_depth ?? this.g.quiescence_depth);
     this.contempt = cfg.contempt ?? this.g.contempt;
@@ -1126,22 +1127,58 @@ class Searcher {
     if (!nodeLimit) { const [m, real] = this.root(b, moves, depth); this.lastScore = real; return m; }
     // Limite de nós: aprofundamento iterativo, como no Python
     const nodeCap = this.nodes + nodeLimit, start = b.ply;
-    let best = moves[0], bestReal = 0;
+    let best = moves[0], bestReal = 0, d = 0, prev = null;
     try {
-      for (let d = 1; d <= depth + this.cfg.extra_depth; d++) {
+      for (d = 1; d <= depth + this.cfg.extra_depth; d++) {
         if (d > depth && this.nodes > nodeCap - nodeLimit * (1 - EXTRA_START_FRACTION)) break;
         this.nodeCap = d > 1 ? nodeCap : null;
         [best, bestReal] = this.root(b, moves, d);
+        prev = bestReal;
         moves = [best, ...moves.filter(m => m.uci !== best.uci)];
         if (Math.abs(bestReal) >= MATE_SCORE - MAX_PLY) break;
       }
     } catch (e) {
       if (!(e instanceof Timeout)) throw e;
       while (b.ply > start) b.pop();
-      if (e.found) [best, bestReal] = e.found;
+      if (e.found) {
+        [best, bestReal] = e.found;
+        if (this.mustRescue(moves, best, bestReal, prev)) {
+          this.nodeCap = this.nodes + Math.trunc(nodeLimit * RESCUE_FRACTION);
+          [best, bestReal] = this.rescue(b, moves, bestReal, d);
+        }
+      }
     } finally { this.nodeCap = null; }
     this.lastScore = bestReal;
     return best;
+  }
+  // Resgate na raiz, como no Python: o lance da camada anterior despencou na camada interrompida e nada o
+  // superou. Busca os outros mais rasos e troca se algum passar da nota do lance que despencou
+  mustRescue(moves, best, bestReal, prev) {
+    return this.cfg.rescue && prev !== null && moves.length > 1 && best.uci === moves[0].uci && bestReal <= prev - RESCUE_DROP;
+  }
+  rescue(b, moves, floor, depth) {
+    let best = [moves[0], floor], rest = moves.slice(1);
+    const start = b.ply;
+    try {
+      for (let d = Math.max(1, depth - 3); d < depth; d++) {
+        const [move, real] = this.root(b, rest, d, floor);
+        if (real <= floor) return [moves[0], floor];
+        best = [move, real];
+        rest = [move, ...rest.filter(m => m.uci !== move.uci)];
+      }
+    } catch (e) {
+      if (!(e instanceof Timeout)) throw e;
+      while (b.ply > start) b.pop();
+      if (e.found && e.found[1] > floor) best = e.found;
+    }
+    return best;
+  }
+  // O lance da camada anterior despencou: adianta os tetos para o resgate caber neles
+  reserveRescue(score) {
+    if (this.prevIterScore === null || score > this.prevIterScore - RESCUE_DROP || this.deadline === null) return;
+    const reserve = this.caps()[0] * RESCUE_FRACTION;
+    this.deadline -= reserve;
+    if (this.extendTo !== null) this.extendTo -= reserve;
   }
   caps() {
     const bd = this.cfg.budget;
@@ -1156,8 +1193,9 @@ class Searcher {
     const done = []; // [camada, lance, escore, segundos]
     const start = b.ply;
     this.unstable = false; this.prevIterScore = null;
+    let d = 0;
     try {
-      for (let d = 1; d <= maxDepth; d++) {
+      for (d = 1; d <= maxDepth; d++) {
         const elapsed = now() - t0;
         if (d > 1 && moves.length === 1) { reason = 'lance único'; break; }
         if (d > minDepth && done.length >= 2) {
@@ -1186,7 +1224,14 @@ class Searcher {
     } catch (e) {
       if (!(e instanceof Timeout)) throw e;
       while (b.ply > start) b.pop();
-      if (e.found) [best, bestReal] = e.found;
+      if (e.found) {
+        [best, bestReal] = e.found;
+        if (this.mustRescue(moves, best, bestReal, this.prevIterScore)) {
+          this.extendTo = null; // tempo já reservado por root quando o lance despencou
+          this.deadline = now() + cap * RESCUE_FRACTION;
+          [best, bestReal] = this.rescue(b, moves, bestReal, d);
+        }
+      }
       reason = 'tempo';
     } finally { this.deadline = this.extendTo = null; }
     const seconds = now() - t0, extended = seconds > cap;
@@ -1206,16 +1251,17 @@ class Searcher {
     const [, m1, s1] = done[done.length - 2], [, m0, s0] = done[done.length - 1];
     return m0.uci !== m1.uci || s0 <= s1 - bd.drop_cp;
   }
-  root(b, moves, depth) {
+  root(b, moves, depth, lo = -Infinity) {
     const noise = this.cfg.noise, unstableDepth = this.cfg.budget ? this.cfg.budget.unstable_from_depth : MAX_PLY;
     let best = moves[0], bestScore = -Infinity, bestReal = -Infinity;
     for (let i = 0; i < moves.length; i++) {
-      const m = moves[i], alpha = bestScore - noise;
+      const m = moves[i], alpha = Math.max(bestScore - noise, lo);
       b.push(m);
       let score;
       try { score = -this.negamax(b, depth - 1, -Infinity, -alpha, 1, this.checkExtensions, true); }
       catch (e) { if (e instanceof Timeout) throw new Timeout(bestScore > -Infinity ? [best, bestReal] : null); throw e; }
       b.pop();
+      if (i === 0 && this.cfg.rescue && this.cfg.budget) this.reserveRescue(score);
       if (this.extendTo !== null && depth >= unstableDepth) {
         if (i === 0) { const prev = this.prevIterScore; if (prev !== null && score <= prev - this.cfg.budget.drop_cp) this.unstable = true; }
         else if (score > alpha && bestScore > -Infinity) this.unstable = true;

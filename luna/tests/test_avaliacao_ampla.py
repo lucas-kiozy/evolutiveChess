@@ -10,7 +10,8 @@ import pytest
 from luna.adapters import new_game
 from luna.avaliacao_ampla import PESOS, Pesos, avalia
 from luna.evaluation import evaluate
-from luna.genome import Genome, crossover, mutate
+from luna.evolution import EvolutionConfig, next_population
+from luna.genome import Genome, crossover, exige_so_genes, mutate
 from luna.promotion import official_search
 from luna.search import MATE_SCORE, Searcher
 from luna.versions import load_version
@@ -149,3 +150,16 @@ def test_resgate_troca_o_lance_que_despencou():
         assert st.fen() == antes
     assert lances[False][0] == "f6g6" and lances[False][1] < -MATE_SCORE + 100
     assert lances[True][0] != "f6g6" and lances[True][1] > 0
+
+
+def test_geracao_do_treino_leva_a_avaliacao_ampla():
+    base = genoma(pesos_sorteados())
+    ranked = [replace(base, id=f"g{i}") for i in range(4)]
+    nova = next_population(ranked, EvolutionConfig(population=4, elite=2), 1)
+    assert [g.ampla for g in nova] == [base.ampla] * 4
+
+
+def test_ferramenta_que_so_ajusta_genes_recusa_a_avaliacao_ampla():
+    exige_so_genes(load_version("luna-v8").genome, "texel")
+    with pytest.raises(SystemExit, match="texel"):
+        exige_so_genes(genoma(pesos_sorteados()), "texel")

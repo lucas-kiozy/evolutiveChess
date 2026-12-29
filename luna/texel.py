@@ -45,7 +45,7 @@ from typing import Iterable, Optional, Sequence
 
 from luna.adapters import new_game
 from luna.evaluation import PIECE_GENE, PST_BLACK, PST_WHITE, _is_passed, _king_shield
-from luna.genome import GENE_SPECS, Genome
+from luna.genome import GENE_SPECS, Genome, exige_so_genes
 
 #: Pesos que o Texel ajusta: a avaliação, menos check_bonus (as posições quietas não
 #: têm xeque, então ele não aparece nos dados). Os genes de busca ficam com o AG.
@@ -364,6 +364,7 @@ def main(argv: Optional[list[str]] = None) -> None:
 
     rng = random.Random(args.semente)
     base_v = load_version(args.base or official_name())
+    exige_so_genes(base_v.genome, "texel")
     games = load_games(args.partidas)
     rng.shuffle(games)
     engine = None

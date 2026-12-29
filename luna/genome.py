@@ -145,6 +145,16 @@ def clip(name: str, value: float) -> float:
     return float(round(value)) if name in INTEGER_GENES else value
 
 
+def exige_so_genes(genome: Genome, ferramenta: str) -> None:
+    """Recusa uma Luna com a avaliação ampla numa ferramenta que só ajusta os genes: a maior
+    parte deles não conta nessa avaliação, e o resultado perderia os pesos dela."""
+    if genome.ampla is not None:
+        raise SystemExit(
+            f"{ferramenta}: {genome.id or 'esta Luna'} usa a avaliação ampla, cujos pesos não são "
+            "genes; escolha uma versão até a luna-v8"
+        )
+
+
 def crossover(a: Genome, b: Genome, rng: random.Random, id: str = "") -> Genome:
     """Cruzamento uniforme: cada gene vem de um dos pais com chance 1/2."""
     genes = {n: (a.genes[n] if rng.random() < 0.5 else b.genes[n]) for n in GENE_NAMES}
