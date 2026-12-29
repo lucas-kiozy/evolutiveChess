@@ -101,6 +101,8 @@ LMR_MIN_DEPTH = 3  # profundidade restante mínima para reduzir lances tardios
 LMR_FULL_MOVES = 4  # os primeiros lances de cada nó são sempre buscados por inteiro
 DELTA_MARGIN = 200.0  # folga da poda delta na quiescência, em centipeões
 _GENE_OF = {"P": "pawn", "N": "knight", "B": "bishop", "R": "rook", "Q": "queen"}
+RESCUE_DROP = 100.0  # queda, em centipeões, que aciona o resgate na raiz (``rescue``)
+RESCUE_FRACTION = 0.05  # tempo ou nós do resgate, como fração do limite do lance
 NULL_REDUCTION = 2  # R: quanto a busca depois do lance nulo é mais rasa (3 com depth >= 6)
 
 
@@ -278,6 +280,12 @@ class SearchConfig:
     # ``keep_tables``, a cada 2 ou 3 lances, às vezes no meio de uma busca). Ver
     # ``FixedTT``. Desligada até passar na SPRT.
     tt_fixed: bool = False
+    # Resgate na raiz (2026-12-29): quando o limite interrompe uma camada em que o lance da
+    # camada anterior acabou de despencar (``RESCUE_DROP`` ou mais) e nenhum outro o superou
+    # ainda, a busca sabia que o lance perde e o jogava assim mesmo. Com a opção, os outros
+    # lances são buscados mais rasos, com um limite próprio e pequeno, e o melhor deles é
+    # jogado se superar a nota nova do lance que caiu. Desligada até passar na SPRT.
+    rescue: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -307,6 +315,7 @@ class SearchConfig:
             "order_see",
             "time_parity",
             "tt_fixed",
+            "rescue",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -416,6 +425,7 @@ class Searcher:
         node_cap = self.nodes + node_limit if node_limit else None
         best_move, best_real = moves[0], 0.0
         start = state.ply
+        d, prev_real = 0, None
         try:
             for d in range(1, depth + self.config.extra_depth + 1):
                 if d > depth and not self._room_for_extra(deadline, limit, node_cap):
@@ -425,6 +435,7 @@ class Searcher:
                 self._deadline = deadline if d > 1 else None
                 self._node_cap = node_cap if d > 1 else None
                 best_move, best_real, _ = self._root(state, moves, d)
+                prev_real = best_real
                 moves = [best_move] + [m for m in moves if m != best_move]
                 if abs(best_real) >= MATE_SCORE - MAX_PLY:
                     break  # mate achado: mais fundo não muda o lance
@@ -434,11 +445,46 @@ class Searcher:
             partial = stop.args[0] if stop.args else None
             if partial is not None:  # a camada interrompida já achou algo
                 best_move, best_real = partial
+                if self._must_rescue(moves, best_move, best_real, prev_real):
+                    self._deadline = time.monotonic() + limit * RESCUE_FRACTION if limit else None
+                    if node_limit:
+                        self._node_cap = self.nodes + int(node_limit * RESCUE_FRACTION)
+                    best_move, best_real = self._rescue(state, moves, best_real, d)
         finally:
             self._deadline = None
             self._node_cap = None
         self.last_score = best_real
         return best_move
+
+    def _must_rescue(self, moves: list, best_move, best_real: float, prev) -> bool:
+        """O lance da camada anterior despencou na camada interrompida e nada o superou."""
+        return (
+            self.config.rescue
+            and prev is not None
+            and len(moves) > 1
+            and best_move == moves[0]
+            and best_real <= prev - RESCUE_DROP
+        )
+
+    def _rescue(self, state: GameState, moves: list, floor: float, depth: int) -> tuple:
+        """Busca os lances que a camada ``depth`` não chegou a comparar, mais rasos (de
+        ``depth`` - 3 a ``depth`` - 1), e devolve o melhor se passar de ``floor``, a nota do
+        lance que despencou; senão devolve o próprio. O limite já vem armado."""
+        best, rest, start = (moves[0], floor), moves[1:], state.ply
+        try:
+            for d in range(max(1, depth - 3), depth):
+                move, real, _ = self._root(state, rest, d, floor)
+                if real <= floor:  # nenhum supera (``_root`` devolve -INF)
+                    return moves[0], floor
+                best = (move, real)
+                rest = [move] + [m for m in rest if m != move]
+        except _Timeout as stop:
+            while state.ply > start:
+                state.pop()
+            partial = stop.args[0] if stop.args else None
+            if partial is not None and partial[1] > floor:
+                best = partial
+        return best
 
     def _room_for_extra(
         self, deadline: Optional[float], limit: Optional[float], node_cap: Optional[int]
@@ -523,6 +569,11 @@ class Searcher:
             partial = stop.args[0] if stop.args else None
             if partial is not None:  # a camada interrompida já achou algo
                 best_move, best_real = partial
+                if self._must_rescue(moves, best_move, best_real, self._prev_iter_score):
+                    # Tempo já reservado por ``_root`` quando o lance despencou.
+                    self._extend_to = None
+                    self._deadline = time.monotonic() + cap * RESCUE_FRACTION
+                    best_move, best_real = self._rescue(state, moves, best_real, d)
             reason = "tempo"
         finally:
             self._deadline = self._extend_to = None
@@ -602,6 +653,8 @@ class Searcher:
                 found = (best_move, best_real) if best_score > -INF else None
                 raise _Timeout(found) from None
             state.pop()
+            if i == 0 and self.config.rescue and self.config.budget is not None:
+                self._reserve_rescue(score)
             if self._extend_to is not None and depth >= self._unstable_depth():
                 if i == 0:
                     prev = self._prev_iter_score
@@ -617,6 +670,16 @@ class Searcher:
             if score > best_score:
                 best_move, best_score, best_real = move, score, real
         return best_move, best_real, best_score
+
+    def _reserve_rescue(self, score: float) -> None:
+        """O lance da camada anterior despencou: adianta os tetos para o resgate caber neles."""
+        prev = self._prev_iter_score
+        if prev is None or score > prev - RESCUE_DROP or self._deadline is None:
+            return
+        reserve = self.caps()[0] * RESCUE_FRACTION
+        self._deadline -= reserve
+        if self._extend_to is not None:
+            self._extend_to -= reserve
 
     def _unstable_depth(self) -> int:
         b = self.config.budget
