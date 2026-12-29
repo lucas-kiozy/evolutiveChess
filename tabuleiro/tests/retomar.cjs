@@ -39,7 +39,7 @@ const TESTS = {
     check(await text(pg, '#nLbl') === '5/5' && await bottomFile(pg) === 'h', 'partida em andamento no Estudo: ' + await text(pg, '#nLbl'));
     check((await sans(pg, '#studyMoves')).join(' ') === (await pg.evaluate(() => __tab.play.sans.map(__tab.pt).join(' '))), 'lances iguais no Estudo');
     // A Luna responde com outra aba aberta e isso também fica guardado
-    await pg.tap('#tPlay'); await mv(pg, 'a7', 'a6'); await pg.tap('#tSf'); await lunaMoved(pg, 7); await pg.reload();
+    await pg.tap('#tPlay'); await mv(pg, 'd8', 'e7'); await pg.tap('#tSf'); await lunaMoved(pg, 7); await pg.reload();
     check(await pg.evaluate(() => __tab.mode) === 'sf' && await pg.evaluate(() => __tab.play.sans.length) === 7, 'lance da Luna em segundo plano guardado');
     // Desistir, rever e não contar duas vezes
     await pg.tap('#tPlay'); check(await pg.isHidden('#bReview'), 'sem "Rever partida" antes do fim');

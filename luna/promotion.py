@@ -107,6 +107,8 @@ OFFICIAL_NULL_MOVE = True
 #: As quatro últimas são o pacote da luna-v8, aceito em 2026-12-27 contra a busca da luna-v7 com
 #: os mesmos pesos: +22 ± 8 Elo a 3 s por lance (1.466 partidas) e +50 ± 20 Elo na etapa
 #: oficial, a 20 s (204 partidas, H1; luna-treinos/catraca-busca2/).
+#: ``rescue`` entrou com a luna-v9: quando o tempo acaba logo depois de o melhor lance ser
+#: refutado, a busca procura outro em vez de jogá-lo (luna-treinos/v9/oficial/).
 OFFICIAL_SEARCH_FLAGS = {
     "lmr": True,
     "pvs": True,
@@ -116,6 +118,7 @@ OFFICIAL_SEARCH_FLAGS = {
     "order_see": True,
     "time_parity": True,
     "tt_fixed": True,
+    "rescue": True,
 }
 #: Opções da busca oficial de uma versão salva sem o campo ``busca_oficial`` (todas até a
 #: luna-v6.2): lance nulo ligado, sem LMR, PVS, tabelas mantidas nem SEE. É a busca da
@@ -133,6 +136,7 @@ LEGACY_OFFICIAL_FLAGS = {
     "order_see": False,
     "time_parity": False,
     "tt_fixed": False,
+    "rescue": False,
 }
 #: Profundidade fixa usada até 2026-10-31 (luna-v2 a luna-v4 foram medidas assim).
 OFFICIAL_DEPTH = 3

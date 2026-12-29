@@ -120,7 +120,7 @@ const TESTS = {
   async tela(pg) {
     await pg.goto(URL);
     check(await pg.isHidden('#genes') && /v\d+, (rating|ainda sem rating medido \(v\d+:) \d+ ± \d+/.test(await text(pg, '#about summary')), 'Sobre a Luna recolhido: ' + await text(pg, '#about summary'));
-    await pg.tap('#about summary'); check(await pg.isVisible('#genes') && await pg.locator('#genes .grp').count() === 4, 'genes em 4 grupos');
+    await pg.tap('#about summary'); check(await pg.isVisible('#genes') && await pg.locator('#genes .grp').count() === 5, 'pesos em 5 grupos');
     const letra = await pg.evaluate(() => { const t = document.querySelector('#chart text'); return 11 * t.ownerSVGElement.getBoundingClientRect().width / t.ownerSVGElement.viewBox.baseVal.width; }); check(letra >= 10, 'letra do gráfico: ' + letra);
     for (const t of ['tStudy', 'tPlay', 'tSf', 'tTac']) {
       await pg.tap('#' + t);
