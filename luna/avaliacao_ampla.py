@@ -56,7 +56,10 @@ _LETRA = (None, "P", "N", "B", "R", "Q")
 _DIRECOES = (None, None, None, (4, 5, 6, 7), (0, 1, 2, 3), (0, 1, 2, 3, 4, 5, 6, 7))
 #: _ZONA[rei][casa] = 1 se a casa é a do rei ou vizinha dela.
 _ZONA = [bytes(int(s == k or s in KING_ATTACKS[k]) for s in range(64)) for k in range(64)]
-_DIST = [[max(abs((a & 7) - (b & 7)), abs((a >> 3) - (b >> 3))) for b in range(64)] for a in range(64)]
+#: Distância entre casas em lances de rei.
+_DIST = [
+    [max(abs((a & 7) - (b & 7)), abs((a >> 3) - (b >> 3))) for b in range(64)] for a in range(64)
+]
 
 
 class Pesos:

@@ -776,6 +776,133 @@ function kingShield(king, side, own) {
   return c;
 }
 
+// Avaliação ampla (2026-12-29): porte fiel de luna/avaliacao_ampla.py. Ataque ao rei, xeques
+// seguros, ameaças e um peso de meio-jogo e outro de final por termo. Só com genes.ampla.
+const UNIDADES = [0, 0, 2, 2, 3, 5, 0], JUNTAS = [0, 0, 0.5, 0.75, 0.88, 0.94, 0.97, ...new Array(12).fill(0.99)];
+const FASE_DE = [0, 0, 1, 1, 2, 4, 0], NOMES_PT = [null, 'peao', 'cavalo', 'bispo', 'torre', 'dama'];
+const DIRECOES = [null, null, null, [4, 5, 6, 7], [0, 1, 2, 3], [0, 1, 2, 3, 4, 5, 6, 7]];
+const distRei = (a, b) => Math.max(Math.abs((a & 7) - (b & 7)), Math.abs((a >> 3) - (b >> 3)));
+const ZONA = Array.from({ length: 64 }, (_, k) => Uint8Array.from({ length: 64 }, (_, s) => (distRei(k, s) <= 1 ? 1 : 0)));
+const pesosCache = new WeakMap();
+function pesosAmpla(d) {
+  let w = pesosCache.get(d);
+  if (w) return w;
+  const g = n => d[n] || 0, par = n => [g(n + '_mj'), g(n + '_f')], am = n => [g(n + '_espera'), g(n + '_vez')];
+  const tabela = x => {
+    const t = Array.from({ length: 13 }, () => new Float64Array(64));
+    for (let k = 1; k <= 6; k++) for (let s = 0; s < 64; s++) {
+      const v = k < 6 ? g(`${NOMES_PT[k]}_${x}`) + g(`tabela_${x}`) * PST_W[LETTER[k]][s] : g(`tabela_rei_${x}`) * PST_W[x === 'mj' ? 'K' : 'K_END'][s];
+      t[6 + k][s] = v; t[6 - k][s ^ 56] = -v;
+    }
+    return t;
+  };
+  const peao = am('peao_pendurado'), menor = am('menor_pendurada'), maior = am('maior_pendurada'), mp = am('menor_por_peao'), xp = am('maior_por_peao');
+  w = {
+    mj: tabela('mj'), f: tabela('f'), mob: [0, 1, 2, 3, 4, 5].map(k => (k >= 2 ? par('mob_' + NOMES_PT[k]) : [0, 0])),
+    par: par('par_bispos'), aberta: par('torre_aberta'), semi: par('torre_semiaberta'), dobrado: par('dobrado'), isolado: par('isolado'), atrasado: par('atrasado'),
+    passado: [0, 1, 2, 3, 4, 5, 6, 7].map(r => (r >= 1 && r <= 6 ? par('passado' + r) : [0, 0])), livre: par('passado_livre'), protegido: par('passado_protegido'), reis: par('passado_reis'), vez: par('vez'),
+    ataque: g('rei_ataque'), xeques: ['cavalo', 'bispo', 'torre', 'dama'].map(n => g('xeque_' + n)), escudo: g('rei_escudo'), coluna: g('rei_coluna'),
+    porPeao: [null, null, mp, mp, xp, xp], porMenor: am('maior_por_menor'), porTorre: am('dama_por_torre'), pendurada: [null, peao, menor, menor, maior, maior],
+  };
+  pesosCache.set(d, w);
+  return w;
+}
+function pressaoAmpla(sq, cor, rei, unidades, n, att, defesa, peoes, cont, w) {
+  let total = w.ataque * unidades * JUNTAS[n], xc = 0, xb = 0, xt = 0, xd = 0;
+  for (let d = 0; d < 8; d++) for (const t of RAYS[d][rei]) {
+    const q = sq[t]; if (q * cor > 0) break;
+    const a = att[t];
+    if (a & 56) {
+      const df = defesa[t];
+      if (!df || (df === 64 && a & (a - 1))) { if (a & 32) xd = 1; if (d < 4) { if (a & 16) xt = 1; } else if (a & 8) xb = 1; }
+    }
+    if (q) break;
+  }
+  for (const t of KN[rei]) if (att[t] & 4 && !defesa[t] && sq[t] * cor <= 0) { xc = 1; break; }
+  total += xc * w.xeques[0] + xb * w.xeques[1] + xt * w.xeques[2] + xd * w.xeques[3];
+  const c = rei & 7, r = rei >> 3; let escudo = 0, abertas = 0;
+  for (const s of peoes) { const dc = (s & 7) - c, dr = ((s >> 3) - r) * -cor; if (dc >= -1 && dc <= 1 && dr >= 1 && dr <= 2) escudo++; }
+  for (let i = Math.max(1, c); i <= Math.min(8, c + 2); i++) if (!cont[i]) abertas++;
+  return total + w.escudo * escudo + w.coluna * abertas;
+}
+// Nota do ponto de vista das brancas, sem o "mop-up" dos finais
+function avaliaAmpla(sq, brancasJogam, w) {
+  let mj = 0, f = 0, resto = 0, fase = 0, kw = 0, kb = 0, bw = 0, bb = 0, dw = 0, db = 0;
+  const attW = new Uint8Array(64), attB = new Uint8Array(64), pecas = [], pw = [], pb = [];
+  const recW = new Array(10).fill(9), recB = new Array(10).fill(9), cW = new Array(10).fill(0), cB = new Array(10).fill(0);
+  for (let s = 0; s < 64; s++) {
+    const p = sq[s]; if (!p) continue;
+    mj += w.mj[p + 6][s]; f += w.f[p + 6][s];
+    if (p === 1) { const c = (s & 7) + 1, r = s >> 3; pw.push(s); cW[c]++; if (r < recW[c]) recW[c] = r; for (const t of PATT[1][s]) attW[t] |= 2; }
+    else if (p === -1) { const c = (s & 7) + 1, r = 7 - (s >> 3); pb.push(s); cB[c]++; if (r < recB[c]) recB[c] = r; for (const t of PATT[-1][s]) attB[t] |= 2; }
+    else if (p === 6) kw = s;
+    else if (p === -6) kb = s;
+    else { pecas.push(s); fase += FASE_DE[Math.abs(p)]; if (p === 3) bw++; else if (p === -3) bb++; else if (p === 5) dw++; else if (p === -5) db++; }
+  }
+  let uW = 0, uB = 0, nW = 0, nB = 0;
+  for (const s of pecas) {
+    const p = sq[s], cor = p > 0 ? 1 : -1, k = p * cor, att = cor > 0 ? attW : attB, contra = cor > 0 ? attB : attW, zona = ZONA[cor > 0 ? kb : kw], bit = 1 << k;
+    let mob = 0, toca = 0;
+    if (k === N) for (const t of KN[s]) { att[t] |= bit; toca += zona[t]; if (sq[t] * cor <= 0 && !(contra[t] & 2)) mob++; }
+    else {
+      for (const d of DIRECOES[k]) for (const t of RAYS[d][s]) { att[t] |= bit; toca += zona[t]; const q = sq[t]; if (q * cor <= 0 && !(contra[t] & 2)) mob++; if (q) break; }
+      if (k === R) {
+        const c = (s & 7) + 1, meus = cor > 0 ? cW : cB, deles = cor > 0 ? cB : cW;
+        if (!meus[c]) { const x = deles[c] ? w.semi : w.aberta; mj += cor * x[0]; f += cor * x[1]; }
+      }
+    }
+    mj += cor * mob * w.mob[k][0]; f += cor * mob * w.mob[k][1];
+    if (toca) { if (cor > 0) { uW += UNIDADES[k] * toca; nW++; } else { uB += UNIDADES[k] * toca; nB++; } }
+  }
+  for (const t of KG[kw]) attW[t] |= 64;
+  for (const t of KG[kb]) attB[t] |= 64;
+  const par = (bw >= 2) - (bb >= 2);
+  mj += par * w.par[0]; f += par * w.par[1];
+  for (const [cor, peoes, cont, rec, recDeles, rei, reiDeles, att] of [[1, pw, cW, recW, recB, kw, kb, attW], [-1, pb, cB, recB, recW, kb, kw, attB]]) {
+    let a = 0, b = 0;
+    const soma = (x, v = 1) => { a += v * x[0]; b += v * x[1]; };
+    for (const s of peoes) {
+      const c = (s & 7) + 1, r = cor > 0 ? s >> 3 : 7 - (s >> 3);
+      if (cont[c] > 1) soma(w.dobrado);
+      if (!cont[c - 1] && !cont[c + 1]) soma(w.isolado);
+      else if (rec[c - 1] > r && rec[c + 1] > r) soma(w.atrasado);
+      if (7 - recDeles[c - 1] <= r && 7 - recDeles[c] <= r && 7 - recDeles[c + 1] <= r) {
+        soma(w.passado[r]);
+        if (!sq[s + 8 * cor]) soma(w.livre, r - 1);
+        if (att[s] & 2) soma(w.protegido);
+        const fim = (s & 7) + (cor > 0 ? 56 : 0);
+        soma(w.reis, (distRei(reiDeles, fim) - distRei(rei, fim)) * (r - 1));
+      }
+    }
+    mj += cor * a; f += cor * b;
+  }
+  if (dw) resto += pressaoAmpla(sq, 1, kb, uW, nW, attW, attB, pb, cB, w);
+  if (db) resto -= pressaoAmpla(sq, -1, kw, uB, nB, attB, attW, pw, cW, w);
+  for (const s of pecas) {
+    const p = sq[s], cor = p > 0 ? 1 : -1, k = p * cor, a = (cor > 0 ? attB : attW)[s], vez = (cor > 0) === brancasJogam ? 1 : 0;
+    if (!a) continue;
+    if (a & 2) resto += cor * w.porPeao[k][vez];
+    else if (k >= 4 && a & 12) resto += cor * w.porMenor[vez];
+    else if (k === 5 && a & 16) resto += cor * w.porTorre[vez];
+    else if (!(cor > 0 ? attW : attB)[s]) resto += cor * w.pendurada[k][vez];
+  }
+  for (const s of pw) if (attB[s] && !attW[s]) resto += w.pendurada[1][brancasJogam ? 1 : 0];
+  for (const s of pb) if (attW[s] && !attB[s]) resto -= w.pendurada[1][brancasJogam ? 0 : 1];
+  const v = brancasJogam ? 1 : -1;
+  mj += v * w.vez[0]; f += v * w.vez[1];
+  if (fase > 24) fase = 24;
+  return (mj * fase + f * (24 - fase)) / 24 + resto;
+}
+// Final com vantagem de ao menos uma peça menor: empurrar o rei inimigo à borda e aproximar o próprio ("mop-up")
+function mopUp(kings, material, npm, g) {
+  if (npm > 2 * g.rook + g.bishop || Math.abs(material) < g.bishop) return 0;
+  const strong = material > 0 ? 1 : 0, wk = kings[1 - strong], wf = wk & 7, wr = wk >> 3;
+  const toCenter = Math.max(3 - wf, wf - 4) + Math.max(3 - wr, wr - 4);
+  const distance = Math.abs((kings[0] & 7) - (kings[1] & 7)) + Math.abs((kings[0] >> 3) - (kings[1] >> 3));
+  const x = g.king_edge * toCenter + g.king_proximity * (14 - distance);
+  return strong ? x : -x;
+}
+
 function evaluate(board, genes) {
   const g = genes.quiescence_depth === undefined || genes.turn_bonus_until === undefined ? withDefaults(genes) : genes;
   let material = 0, pst = 0, npm = 0;
@@ -789,6 +916,10 @@ function evaluate(board, genes) {
     pst += sign * (white ? PST_W : PST_B)[piece][s];
     if (piece === 'P') { files[side][s & 7]++; pawns[side].push(s); }
     else { npm += value; if (piece === 'B') bishops[side]++; else if (piece === 'R') rooks[side].push(s); }
+  }
+  if (g.ampla) {
+    const nota = avaliaAmpla(board.sq, board.turn === 1, pesosAmpla(g.ampla)) + mopUp(kings, material, npm, g);
+    return board.turn === 1 ? nota : -nota;
   }
   const endgame = npm <= 2 * g.rook + g.bishop, kt = endgame ? 'K_END' : 'K';
   pst += PST_W[kt][kings[1]] - PST_B[kt][kings[0]];
@@ -813,14 +944,7 @@ function evaluate(board, genes) {
     }
     score += sign * (-g.doubled_pawn * doubled - g.isolated_pawn * isolated + passed + g.rook_open_file * rookBonus / 2.0 + g.king_shield * shield - g.king_open_file * openNearKing);
   }
-  // Final com vantagem de ao menos uma peça menor: empurrar o rei inimigo à borda e aproximar o próprio ("mop-up")
-  if (endgame && (g.king_edge || g.king_proximity) && Math.abs(material) >= g.bishop) {
-    const strong = material > 0 ? 1 : 0, wk = kings[1 - strong], wf = wk & 7, wr = wk >> 3;
-    const toCenter = Math.max(3 - wf, wf - 4) + Math.max(3 - wr, wr - 4);
-    const distance = Math.abs((kings[0] & 7) - (kings[1] & 7)) + Math.abs((kings[0] >> 3) - (kings[1] >> 3));
-    const mopUp = g.king_edge * toCenter + g.king_proximity * (14 - distance);
-    score += strong ? mopUp : -mopUp;
-  }
+  if (g.king_edge || g.king_proximity) score += mopUp(kings, material, npm, g);
   if (g.mobility) score += g.mobility * (board.mobility(true) - board.mobility(false));
   if (g.check_bonus && board.inCheck()) score -= board.turn === 1 ? g.check_bonus : -g.check_bonus;
   // Bônus de vez de jogar (gene fixo turn_bonus, luna.genome.FIXED_GENE_SPECS; 0 até a luna-v6)

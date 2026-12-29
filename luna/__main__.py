@@ -19,7 +19,6 @@ import json
 from dataclasses import replace
 
 from luna.evolution import TRAINING_NODE_LIMIT, EvolutionConfig, evolve
-from luna.genome import Genome
 from luna.match import MatchConfig
 from luna.promotion import OFFICIAL_MOVE_TIME
 from luna.search import MOVE_TIME_LIMIT, SearchConfig
