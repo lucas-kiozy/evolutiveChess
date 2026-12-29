@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from dataclasses import replace
 
 from luna.evolution import TRAINING_NODE_LIMIT, EvolutionConfig, evolve
 from luna.genome import Genome
@@ -268,6 +269,10 @@ def _common_test_args(p: argparse.ArgumentParser) -> None:
     )
 
 
+def _same_genome(a, b) -> bool:
+    return a.genes == b.genes and a.ampla == b.ampla
+
+
 def _load_challenge(args: argparse.Namespace):
     """(versão candidata, versão oficial, já salva em luna/versions)."""
     from luna import versions as v
@@ -286,8 +291,8 @@ def _load_challenge(args: argparse.Namespace):
     # treino ou de um arquivo de fora, é salva lá depois da promoção; o nome é
     # conferido antes do match para não perder horas de partidas num conflito.
     stored = v.version_path(candidate.name)
-    genes = candidate.genome.genes
-    already_stored = stored.exists() and v.load_version(stored).genome.genes == genes
+    genome = candidate.genome
+    already_stored = stored.exists() and _same_genome(v.load_version(stored).genome, genome)
     if stored.exists() and not already_stored:
         raise SystemExit(f"Já existe outra versão chamada {candidate.name}; use --name.")
     return candidate, official, already_stored
@@ -326,8 +331,8 @@ def _promote(args: argparse.Namespace) -> None:
     print(
         f"Candidata {candidate.name} contra a oficial {official.name}, profundidade {depth}{limit}"
     )
-    cand_genome = Genome(dict(candidate.genome.genes), id=candidate.name)
-    off_genome = Genome(dict(official.genome.genes), id=official.name)
+    cand_genome = replace(candidate.genome, id=candidate.name)
+    off_genome = replace(official.genome, id=official.name)
     result = run_promotion_match(cand_genome, off_genome, config, workers=args.workers)
     summary = result.to_dict()
     if args.report:
@@ -377,8 +382,8 @@ def _ratchet(args: argparse.Namespace) -> None:
     candidate, official, already_stored = _load_challenge(args)
     print(f"Catraca em duas etapas: {candidate.name} contra a oficial {official.name}")
     summary = run_ratchet(
-        Genome(dict(candidate.genome.genes), id=candidate.name),
-        Genome(dict(official.genome.genes), id=official.name),
+        replace(candidate.genome, id=candidate.name),
+        replace(official.genome, id=official.name),
         parse_search(args.etapa1),
         workers=args.workers,
         seed=args.seed,
