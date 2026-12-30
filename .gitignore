@@ -7,3 +7,4 @@ build/
 dist/
 .venv/
 .superpowers/
+luna/nativo/_motor-*.so

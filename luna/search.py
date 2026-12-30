@@ -75,9 +75,11 @@ from __future__ import annotations
 
 import random
 import time
+import warnings
 from dataclasses import dataclass
 from typing import Optional
 
+from chess_engine import Board
 from luna.evaluation import MATE_SCORE, evaluate
 from luna.game_interface import GameState, Move
 from luna.genome import Genome
@@ -178,6 +180,19 @@ class FixedTT:
             keys[i], data[i], gens[i] = key, (depth, score, flag, move), gen
         else:
             keys[i + 1], data[i + 1], gens[i + 1] = key, (depth, score, flag, move), gen
+
+
+#: O que o núcleo em C faz sempre: a busca oficial (ver ``SearchConfig.native``).
+NATIVE_FLAGS = (
+    "heuristics",
+    "null_move",
+    "lmr",
+    "pvs",
+    "qs_see",
+    "qs_evasions",
+    "order_see",
+    "tt_fixed",
+)
 
 
 @dataclass
@@ -303,6 +318,10 @@ class SearchConfig:
     # parava cedo. Com a opção, uma queda de ``STABLE_DROP`` desde o pico das últimas
     # ``STABLE_WINDOW`` camadas impede essa parada. Desligada até passar na SPRT.
     stable_drop: bool = False
+    # Busca abaixo da raiz em C (``luna/nativo``), ~15x mais rápida. Mesma árvore, lance e
+    # nota: só muda quanto cabe no tempo. Vale para a busca oficial (ver ``_abre_nucleo``);
+    # sem compilador C na máquina, a busca segue no Python com um aviso.
+    native: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -335,6 +354,7 @@ class SearchConfig:
             "rescue",
             "futility",
             "stable_drop",
+            "native",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -402,6 +422,25 @@ class Searcher:
         self._unstable = False
         self._prev_iter_score: Optional[float] = None
         self._tables_side: Optional[bool] = None  # lado da raiz das tabelas guardadas
+        self._nucleo = self._abre_nucleo() if config.native else None
+        self._em_c = False  # a busca em curso usa o núcleo em C?
+
+    def _abre_nucleo(self):
+        """O núcleo em C, ou None (com aviso) se a máquina não o compila. Ele só sabe fazer a
+        busca oficial, então qualquer outra configuração é erro, e não troca silenciosa."""
+        from luna import nativo
+
+        c = self.config
+        faltam = [k for k in NATIVE_FLAGS if not getattr(c, k)]
+        if faltam or c.qs_checks or not self.genome.ampla:
+            raise RuntimeError(
+                "native=True só vale com a avaliação ampla, sem qs_checks e com "
+                f"{', '.join(NATIVE_FLAGS)} ligados (faltam: {', '.join(faltam) or 'nenhum'})"
+            )
+        if nativo.carrega() is None:
+            warnings.warn(f"busca em C indisponível, usando a do Python: {nativo.motivo}")
+            return None
+        return nativo.Nucleo(self.genome, self.quiescence_depth, self.contempt, c.futility)
 
     def new_game(self) -> None:
         """Zera os créditos de extensão, o relógio e as tabelas (uma partida nova começa)."""
@@ -411,6 +450,8 @@ class Searcher:
         self._clear_tt()
 
     def _clear_tt(self) -> None:
+        if self._nucleo is not None:
+            self._nucleo.lib.motor_novo_lance(self._nucleo.m, 0)
         if isinstance(self._tt, FixedTT):
             self._tt.clear()
         else:
@@ -429,10 +470,16 @@ class Searcher:
             self._history = {k: v // 2 for k, v in self._history.items() if v > 1}
             if isinstance(self._tt, FixedTT):
                 self._tt.new_search()
+            if self._nucleo is not None:
+                self._nucleo.lib.motor_novo_lance(self._nucleo.m, 1)
         else:
             self._killers, self._history = {}, {}
             self._clear_tt()
         self._tables_side = state.white_to_move
+        board = getattr(state, "_board", None)
+        self._em_c = self._nucleo is not None and isinstance(board, Board)
+        if self._em_c:
+            self._nucleo.posicao(board)
         if self.config.budget is not None:
             return self._choose_budgeted(state, moves, depth)
         limit = self.config.time_limit
@@ -680,13 +727,11 @@ class Searcher:
             # superior, e nem o maior ruído possível o faria vencer. O ruído entra
             # apenas na comparação, nunca em alpha, e não se aplica a mates.
             alpha = max(best_score - noise, lo)
-            state.push(move)
             try:
-                score = -self._negamax(state, depth - 1, -hi, -alpha, 1, self.check_extensions)
+                score = self._busca_lance(state, move, depth, alpha, hi)
             except _Timeout:
                 found = (best_move, best_real) if best_score > -INF else None
                 raise _Timeout(found) from None
-            state.pop()
             if i == 0 and self.config.rescue and self.config.budget is not None:
                 self._reserve_rescue(score)
             if self._extend_to is not None and depth >= self._unstable_depth():
@@ -704,6 +749,32 @@ class Searcher:
             if score > best_score:
                 best_move, best_score, best_real = move, score, real
         return best_move, best_real, best_score
+
+    def _busca_lance(
+        self, state: GameState, move: Move, depth: int, alpha: float, beta: float
+    ) -> float:
+        """Nota de um lance da raiz, no núcleo em C ou no Python. Levanta ``_Timeout``."""
+        if not self._em_c:
+            state.push(move)
+            score = -self._negamax(state, depth - 1, -beta, -alpha, 1, self.check_extensions)
+            state.pop()
+            return score
+        lib, m, now = self._nucleo.lib, self._nucleo.m, time.monotonic()
+        lib.motor_conta_nos(m, self.nodes)
+        lib.motor_limites(
+            m,
+            INF if self._deadline is None else self._deadline - now,
+            INF if self._extend_to is None else self._extend_to - now,
+            self._unstable,
+            INF if self._node_cap is None else self._node_cap,
+        )
+        score = lib.motor_busca(m, move, depth, alpha, beta, self.check_extensions)
+        self.nodes = int(lib.motor_nos(m))
+        if lib.motor_estendeu(m):
+            self._deadline, self._extend_to = self._extend_to, None
+        if lib.motor_parou(m):
+            raise _Timeout
+        return score
 
     def _reserve_rescue(self, score: float) -> None:
         """O lance da camada anterior despencou: adianta os tetos para o resgate caber neles."""

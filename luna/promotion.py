@@ -738,4 +738,9 @@ def parse_search(spec: str) -> dict:
         if key not in d:
             raise ValueError(f"campo de busca desconhecido: {key!r}")
         d[key] = json.loads(value)
+    if d["native"]:
+        from luna import nativo
+
+        if nativo.carrega() is None:
+            raise RuntimeError(f"native=true pede a busca em C, indisponível: {nativo.motivo}")
     return asdict(SearchConfig.from_dict(d))
