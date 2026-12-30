@@ -9,16 +9,19 @@ def _flags(config) -> dict:
     return {k: getattr(config, k) for k in LEGACY_OFFICIAL_FLAGS}
 
 
-def test_luna_v9_joga_com_a_busca_nova():
+DA_V10 = {"futility": False, "stable_drop": False, "native": False}
+
+
+def test_luna_v9_continua_sem_a_poda_e_sem_o_c():
     version = load_version("luna-v9")
-    assert version.official_flags() == {"null_move": True, **OFFICIAL_SEARCH_FLAGS}
+    assert version.official_flags() == {"null_move": True, **OFFICIAL_SEARCH_FLAGS, **DA_V10}
     player = player_from_version("luna-v9", time_limit=0)
     assert _flags(player.searcher.config) == version.official_flags()
 
 
 def test_luna_v8_continua_sem_o_resgate():
     flags = load_version("luna-v8").official_flags()
-    assert flags == {"null_move": True, **OFFICIAL_SEARCH_FLAGS, "rescue": False}
+    assert flags == {"null_move": True, **OFFICIAL_SEARCH_FLAGS, **DA_V10, "rescue": False}
 
 
 def test_luna_v7_continua_com_a_busca_com_que_foi_medida():

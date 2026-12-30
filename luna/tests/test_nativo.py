@@ -146,10 +146,10 @@ def test_confronto_sem_compilador_e_erro(monkeypatch):
         parse_search("oficial,native=true")
 
 
-def test_configuracao_que_o_c_nao_faz_e_erro():
-    cfg = SearchConfig(native=True)
-    with pytest.raises(RuntimeError, match="native=True só vale"):
-        Searcher(GENOME, cfg)
+def test_o_que_o_c_nao_faz_fica_no_python():
+    assert Searcher(GENOME, SearchConfig(native=True))._nucleo is None  # sem lance nulo, LMR...
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        busca(True)
+        assert busca(True)._nucleo is not None
+        antiga = Searcher(load_version("luna-v8").genome, busca(True).config)
+    assert antiga._nucleo is None  # avaliação de antes da ampla

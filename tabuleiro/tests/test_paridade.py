@@ -115,11 +115,13 @@ def test_partida_no_webassembly_igual_a_do_js():
         **OFFICIAL_SEARCH_FLAGS,
         **CONFIGS[-1],
     }
-    corpo = """const js = new Searcher(X.genes, { ...X.cfg, native: false }), c = new Searcher(X.genes, X.cfg);
+    corpo = """const js = new Searcher(X.genes, { ...X.cfg, native: false });
+    const c = new Searcher(X.genes, X.cfg);
     const b = new Board(X.fen), r = [];
     for (let i = 0; i < 16 && b.legalMoves().length; i++) {
       const m = js.chooseMove(b), n = c.chooseMove(b);
-      r.push([m.uci, js.lastScore, js.nodes, n.uci, c.lastScore, c.nodes, js.pv(b, m, 6).length === c.pv(b, n, 6).length]);
+      const linhas = [js.pv(b, m, 6), c.pv(b, n, 6)].map(l => l.map(x => x.uci).join());
+      r.push([m.uci, js.lastScore, js.nodes, n.uci, c.lastScore, c.nodes, linhas[0] === linhas[1]]);
       b.push(m);
     }
     console.log(JSON.stringify(r))"""

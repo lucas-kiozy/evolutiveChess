@@ -119,6 +119,9 @@ OFFICIAL_SEARCH_FLAGS = {
     "time_parity": True,
     "tt_fixed": True,
     "rescue": True,
+    "futility": True,
+    "stable_drop": True,
+    "native": True,
 }
 #: Opções da busca oficial de uma versão salva sem o campo ``busca_oficial`` (todas até a
 #: luna-v6.2): lance nulo ligado, sem LMR, PVS, tabelas mantidas nem SEE. É a busca da
@@ -137,6 +140,9 @@ LEGACY_OFFICIAL_FLAGS = {
     "time_parity": False,
     "tt_fixed": False,
     "rescue": False,
+    "futility": False,
+    "stable_drop": False,
+    "native": False,
 }
 #: Profundidade fixa usada até 2026-10-31 (luna-v2 a luna-v4 foram medidas assim).
 OFFICIAL_DEPTH = 3

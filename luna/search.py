@@ -319,8 +319,8 @@ class SearchConfig:
     # ``STABLE_WINDOW`` camadas impede essa parada. Desligada até passar na SPRT.
     stable_drop: bool = False
     # Busca abaixo da raiz em C (``luna/nativo``), ~15x mais rápida. Mesma árvore, lance e
-    # nota: só muda quanto cabe no tempo. Vale para a busca oficial (ver ``_abre_nucleo``);
-    # sem compilador C na máquina, a busca segue no Python com um aviso.
+    # nota: só muda quanto cabe no tempo. O C só sabe a busca oficial com a avaliação ampla; nos
+    # outros casos, ou sem compilador C na máquina, a busca segue no Python (``_abre_nucleo``).
     native: bool = False
 
     @classmethod
@@ -426,17 +426,13 @@ class Searcher:
         self._em_c = False  # a busca em curso usa o núcleo em C?
 
     def _abre_nucleo(self):
-        """O núcleo em C, ou None (com aviso) se a máquina não o compila. Ele só sabe fazer a
-        busca oficial, então qualquer outra configuração é erro, e não troca silenciosa."""
+        """O núcleo em C, ou None quando a busca fica no Python: configuração ou avaliação
+        que o C não faz (as versões até a luna-v8) ou, com aviso, máquina que não o compila."""
         from luna import nativo
 
         c = self.config
-        faltam = [k for k in NATIVE_FLAGS if not getattr(c, k)]
-        if faltam or c.qs_checks or not self.genome.ampla:
-            raise RuntimeError(
-                "native=True só vale com a avaliação ampla, sem qs_checks e com "
-                f"{', '.join(NATIVE_FLAGS)} ligados (faltam: {', '.join(faltam) or 'nenhum'})"
-            )
+        if c.qs_checks or not self.genome.ampla or not all(getattr(c, k) for k in NATIVE_FLAGS):
+            return None
         if nativo.carrega() is None:
             warnings.warn(f"busca em C indisponível, usando a do Python: {nativo.motivo}")
             return None

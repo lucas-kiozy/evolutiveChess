@@ -988,7 +988,7 @@ const SEE_VALUE = [0, 100, 300, 300, 500, 900, 20000]; // luna/adapters/chess_en
 const OFFICIAL_SCHEDULE = [[1, 2], [10, 4], [17, 5]];
 const OFFICIAL_EXTRA_DEPTH = 40;
 // Pacotes de busca aceitos em 2026-12-19, 27 e 29 (luna/promotion.py, OFFICIAL_SEARCH_FLAGS)
-const OFFICIAL_SEARCH_FLAGS = { lmr: true, pvs: true, keep_tables: true, qs_see: true, qs_evasions: true, order_see: true, time_parity: true, tt_fixed: true, rescue: true };
+const OFFICIAL_SEARCH_FLAGS = { lmr: true, pvs: true, keep_tables: true, qs_see: true, qs_evasions: true, order_see: true, time_parity: true, tt_fixed: true, rescue: true, futility: true, stable_drop: true, native: true };
 const OFFICIAL_BUDGET = { move_time: 20, extended_time: 40, max_extensions: 5, stable_depths: 3, stable_fraction: 0.4, drop_cp: 50, unstable_from_depth: 4, safety: 0.2 };
 // Primeiro lance fixo da Luna oficial (luna/player.py, decisão do Lucas em 2026-11-27)
 const FIRST_MOVES = { white: 'e2e4', black: 'c7c6' };
