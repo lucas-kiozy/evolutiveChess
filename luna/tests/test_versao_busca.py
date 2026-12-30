@@ -12,6 +12,15 @@ def _flags(config) -> dict:
 DA_V10 = {"futility": False, "stable_drop": False, "native": False}
 
 
+def test_luna_v10_joga_com_a_busca_nova_e_os_pesos_da_v9():
+    version = load_version("luna-v10")
+    assert version.official_flags() == {"null_move": True, **OFFICIAL_SEARCH_FLAGS}
+    player = player_from_version("luna-v10", time_limit=0)
+    assert _flags(player.searcher.config) == version.official_flags()
+    antes = load_version("luna-v9").genome
+    assert (version.genome.genes, version.genome.ampla) == (antes.genes, antes.ampla)
+
+
 def test_luna_v9_continua_sem_a_poda_e_sem_o_c():
     version = load_version("luna-v9")
     assert version.official_flags() == {"null_move": True, **OFFICIAL_SEARCH_FLAGS, **DA_V10}
