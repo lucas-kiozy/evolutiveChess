@@ -1,4 +1,4 @@
-/* Chaves Zobrist de chess_engine/tables.py. Gerado por `python -m luna.nativo`; não edite. */
+/* Chaves Zobrist de chess_engine/tables.py. Gerado por luna.nativo.gera_zobrist(); não edite. */
 static const u64 Z_PECA[13][64] = {
     {2587085925345853694ULL, 6245422973378065476ULL, 192621880050597890ULL, 2096627936075786411ULL,
      121660728477740788ULL, 6870897966165566014ULL, 4394641468182497183ULL, 7047809135306953415ULL,

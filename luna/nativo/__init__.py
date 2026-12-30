@@ -5,8 +5,8 @@ busca cada lance da raiz. A biblioteca é compilada na primeira vez com o compil
 máquina (``cc``, ``gcc`` ou ``clang``) e guardada ao lado do código, com o resumo do código no
 nome. Sem compilador, ``carrega()`` devolve None e a Luna segue no Python, igual, só mais lenta.
 
-``python -m luna.nativo`` refaz ``zobrist.h`` e ``motor.wasm`` (o tabuleiro usa este último;
-precisa do clang com alvo wasm32 e do ``wasm-ld``).
+Depois de mudar ``motor.c``, ``python tools/embutir_nativo.py`` refaz a versão em WebAssembly do
+tabuleiro. ``zobrist.h`` sai de ``gera_zobrist()``, se um dia as chaves do Python mudarem.
 """
 
 from __future__ import annotations
@@ -174,7 +174,7 @@ def gera_zobrist() -> str:
 
     pecas = ",\n".join(f"    {{{linhas(casas)}}}" for casas in T.ZOBRIST_PIECE)
     return (
-        "/* Chaves Zobrist de chess_engine/tables.py. Gerado por `python -m luna.nativo`; "
+        "/* Chaves Zobrist de chess_engine/tables.py. Gerado por luna.nativo.gera_zobrist(); "
         "não edite. */\n"
         f"static const u64 Z_PECA[13][64] = {{\n{pecas}}};\n"
         f"static const u64 Z_ROQUE[16] = {{\n     {linhas(T.ZOBRIST_CASTLING)}}};\n"
