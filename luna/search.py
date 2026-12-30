@@ -319,7 +319,7 @@ class SearchConfig:
     # parava cedo. Com a opção, uma queda de ``STABLE_DROP`` desde o pico das últimas
     # ``STABLE_WINDOW`` camadas impede essa parada.
     stable_drop: bool = False
-    # Busca abaixo da raiz em C (``luna/nativo``), ~15x mais rápida. Mesma árvore, lance e
+    # Busca abaixo da raiz em C (``luna/nativo``), 11 a 15x mais rápida. Mesma árvore, lance e
     # nota: só muda quanto cabe no tempo. O C só sabe a busca oficial com a avaliação ampla; nos
     # outros casos, ou sem compilador C na máquina, a busca segue no Python (``_abre_nucleo``).
     native: bool = False
