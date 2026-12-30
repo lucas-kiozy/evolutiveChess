@@ -5,7 +5,7 @@
 
 Este relatório é atualizado depois de cada alteração concluída no repositório. Itens de PRs ainda em revisão aparecem como `[~]` e só passam a `[x]` quando o PR é mergeado no `main`.
 
-**Último commit do `main` coberto:** `277c4d8`
+**Último commit do `main` coberto:** `28769e7`
 
 Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ ]` não iniciado
 
@@ -145,7 +145,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 - [x] Corrigido o ruído na escolha do lance, que fazia a Luna jogar quase ao acaso (apontado na revisão de código)
 - [x] `luna-v9`: avaliação ampla e resgate na raiz (PR #71)
 - [x] `luna-v10`: busca em C, poda por futilidade e parada antecipada corrigida (PR #72)
-- [~] Rating da `luna-v10` contra o Stockfish: 2809 ± 51, com o medidor corrigido (PR #73)
+- [x] Rating da `luna-v10` contra o Stockfish: 2809 ± 51, com o medidor corrigido (PR #73)
 - [ ] Refazer a régua da Leela com o árbitro corrigido (as medições dela também contaram empates cedo demais)
 - [ ] Busca: testar a extensão de xeque 6 junto com a futilidade e as janelas de aspiração, agora em C (sugestões dos especialistas de 2026-12-30)
 - [ ] Rei exposto: a avaliação ainda exagera a vantagem; o terceiro passo sugerido pelos especialistas é uma rede pequena do tipo NNUE
