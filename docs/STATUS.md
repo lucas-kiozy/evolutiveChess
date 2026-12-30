@@ -143,7 +143,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 - [x] Velocidade: 7 a 8 s por geração de 8 partidas com o `chess_engine` (8 Lunas, profundidade 2, 4 CPUs)
 - [x] Corrigido o ruído na escolha do lance, que fazia a Luna jogar quase ao acaso (apontado na revisão de código)
 - [x] `luna-v9`: avaliação ampla e resgate na raiz (PR #71)
-- [~] `luna-v10`: busca em C, poda por futilidade e parada antecipada corrigida (PR #72)
+- [x] `luna-v10`: busca em C, poda por futilidade e parada antecipada corrigida (PR #72)
 - [ ] Medir o rating da `luna-v10` contra o Stockfish
 - [ ] Busca: testar a extensão de xeque 6 junto com a futilidade e as janelas de aspiração, agora em C (sugestões dos especialistas de 2026-12-30)
 - [ ] Rei exposto: a avaliação ainda exagera a vantagem; o terceiro passo sugerido pelos especialistas é uma rede pequena do tipo NNUE
@@ -339,6 +339,7 @@ No `main` desde 2026-10-07 pelo [PR #4](https://github.com/lucas-kiozy/evolutive
 | 2026-12-27 | A Luna com as quatro melhorias de busca (pesos da `luna-v7`) se chama `luna-v8` e vira a oficial | Lucas |
 | 2026-12-30 | A Luna com a avaliação nova e o resgate na busca se chama `luna-v9` e vira a oficial, também no tabuleiro publicado | Lucas |
 | 2026-12-30 | Para a Luna não errar 27...Rg7 e 36...e4: primeiro a poda e a parada da busca, testadas em partidas, e depois o cálculo em C, com nova catraca. A rede pequena na avaliação fica para decidir depois | Lucas |
+| 2026-12-30 | A Luna com a busca em C, a poda por futilidade e a parada corrigida (pesos da `luna-v9`) se chama `luna-v10` e vira a oficial, também no tabuleiro publicado | Lucas |
 
 ---
 
