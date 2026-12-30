@@ -92,8 +92,10 @@ Quantas partidas? Perto de 50% de pontuação, o erro-padrão é cerca de
 - **Piso de 1320:** abaixo disso não há âncora calibrada; o relatório só diz
   "abaixo de ~1320".
 - `--movetime` acelera os testes, mas foge do ritmo calibrado.
-- O Stockfish recebe só a posição (FEN), sem o histórico; a repetição é
-  arbitrada pelo python-chess, não pelo Stockfish.
+- **Medições até a `luna-v7`:** saíram altas por dois defeitos do medidor,
+  corrigidos em 2026-12-30. O árbitro declarava empate quando existia um lance
+  que repetiria a posição pela terceira vez, mesmo que quem ganhava não fosse
+  jogá-lo; e o Stockfish recebia só a posição (FEN), sem ver as repetições.
 
 ## Referências
 

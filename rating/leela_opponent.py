@@ -19,6 +19,8 @@ from typing import Optional, Sequence
 import chess
 import chess.engine
 
+from rating.historico import segue
+
 DEFAULT_WEIGHTS = "/mnt/project-files/luna-treinos/lc0/weights_394.pb.gz"
 
 
@@ -33,15 +35,6 @@ def find_lc0() -> Optional[str]:
         if os.path.exists(candidate):
             return candidate
     return None
-
-
-def _same(a: chess.Board, b: chess.Board) -> bool:
-    return (
-        a.board_fen() == b.board_fen()
-        and a.turn == b.turn
-        and a.castling_rights == b.castling_rights
-        and a.ep_square == b.ep_square
-    )
 
 
 class LeelaOpponent:
@@ -63,17 +56,7 @@ class LeelaOpponent:
         self._game = object()
 
     def choose_move(self, fen: str, legal_moves: Sequence[str]) -> str:
-        target = chess.Board(fen)
-        if self.board is not None and not _same(self.board, target):
-            for move in self.board.legal_moves:
-                self.board.push(move)
-                if _same(self.board, target):
-                    break
-                self.board.pop()
-            else:
-                self.board = None
-        if self.board is None:
-            self.board = target
+        self.board = segue(self.board, fen)
         res = self.engine.play(self.board, chess.engine.Limit(nodes=self.nodes), game=self._game)
         move = res.move or chess.Move.from_uci(legal_moves[0])
         self.board.push(move)
