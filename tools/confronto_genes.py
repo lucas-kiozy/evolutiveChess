@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from luna import promotion  # noqa: E402
 from luna.evolution import TRAINING_SEARCH_V5  # noqa: E402
-from luna.genome import GENE_SPECS, Genome  # noqa: E402
+from luna.genome import GENE_SPECS, Genome, exige_so_genes  # noqa: E402
 from luna.versions import load_version  # noqa: E402
 
 CONDITIONS = ("treino", "oficial")
@@ -62,6 +62,7 @@ def run(args: argparse.Namespace, log=print) -> dict:
     if args.gene not in GENE_SPECS:
         raise SystemExit(f"gene desconhecido: {args.gene}")
     base_v = load_version(args.base)
+    exige_so_genes(base_v.genome, "confronto_genes")
     base = base_v.genome
     control_value, *others = args.valores
     if not others:

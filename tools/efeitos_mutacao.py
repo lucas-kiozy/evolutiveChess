@@ -50,7 +50,7 @@ from statistics import NormalDist
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from luna import promotion  # noqa: E402
-from luna.genome import Genome, mutate  # noqa: E402
+from luna.genome import Genome, exige_so_genes, mutate  # noqa: E402
 from luna.versions import load_version, official_name  # noqa: E402
 
 #: Critérios pré-registrados (ver o docstring).
@@ -180,6 +180,7 @@ def pair_matrix(out: Path, names: list[str]) -> list[list[float]]:
 
 def run(args: argparse.Namespace, log=print) -> dict:
     base_v = load_version(args.base or official_name())
+    exige_so_genes(base_v.genome, "efeitos_mutacao")
     base = Genome(dict(base_v.genome.genes), id=base_v.name)
     mutants = make_mutants(
         base, base_v.name, args.mutantes, args.seed, args.taxa, args.escala, args.taxa_inteiros

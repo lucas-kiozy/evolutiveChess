@@ -96,6 +96,10 @@ class Genome:
     genes: dict[str, float]
     id: str = ""
     parents: tuple[str, ...] = field(default_factory=tuple)
+    #: Pesos da avaliação ampla (``luna.avaliacao_ampla``), em centipeões. None = a avaliação
+    #: de ``luna.evaluation``, com os genes. Ficam fora da evolução, como os genes fixos.
+    ampla: Optional[dict[str, float]] = None
+    pesos_ampla: Optional[object] = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         missing = set(GENE_NAMES) - set(self.genes)
@@ -119,12 +123,20 @@ class Genome:
         return cls(genes, id=id)
 
     def to_dict(self) -> dict:
-        return {"id": self.id, "parents": list(self.parents), "genes": dict(self.genes)}
+        d = {"id": self.id, "parents": list(self.parents), "genes": dict(self.genes)}
+        if self.ampla is not None:
+            d["ampla"] = dict(self.ampla)
+        return d
 
     @classmethod
     def from_dict(cls, data: dict) -> "Genome":
         genes = {**LEGACY_DEFAULTS, **data["genes"]}
-        return cls(genes, id=data.get("id", ""), parents=tuple(data.get("parents", ())))
+        return cls(
+            genes,
+            id=data.get("id", ""),
+            parents=tuple(data.get("parents", ())),
+            ampla=dict(data["ampla"]) if data.get("ampla") is not None else None,
+        )
 
 
 def clip(name: str, value: float) -> float:
@@ -133,11 +145,21 @@ def clip(name: str, value: float) -> float:
     return float(round(value)) if name in INTEGER_GENES else value
 
 
+def exige_so_genes(genome: Genome, ferramenta: str) -> None:
+    """Recusa uma Luna com a avaliação ampla numa ferramenta que só ajusta os genes: a maior
+    parte deles não conta nessa avaliação, e o resultado perderia os pesos dela."""
+    if genome.ampla is not None:
+        raise SystemExit(
+            f"{ferramenta}: {genome.id or 'esta Luna'} usa a avaliação ampla, cujos pesos não são "
+            "genes; escolha uma versão até a luna-v8"
+        )
+
+
 def crossover(a: Genome, b: Genome, rng: random.Random, id: str = "") -> Genome:
     """Cruzamento uniforme: cada gene vem de um dos pais com chance 1/2."""
     genes = {n: (a.genes[n] if rng.random() < 0.5 else b.genes[n]) for n in GENE_NAMES}
     genes.update({n: a.genes[n] for n in FIXED_GENE_NAMES})  # sem sorteio: fixos
-    return Genome(genes, id=id, parents=(a.id, b.id))
+    return Genome(genes, id=id, parents=(a.id, b.id), ampla=a.ampla)
 
 
 BOUNDARIES = ("clip", "reflect")
@@ -182,4 +204,4 @@ def mutate(
                 step = round(step) or rng.choice((-1, 1))
             value = genes[name] + step
             genes[name] = reflect(name, value) if boundary == "reflect" else value
-    return Genome(genes, id=g.id if id is None else id, parents=g.parents)
+    return Genome(genes, id=g.id if id is None else id, parents=g.parents, ampla=g.ampla)

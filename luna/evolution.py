@@ -214,7 +214,7 @@ def play_generation(
     games = schedule(population, (config.games_per_luna - 2 * k) // 2, rng)
     for luna in population:
         for champion in rng.sample(hall, k):
-            opponent = Genome(dict(champion.genes), id=f"campea-{champion.id}")
+            opponent = replace(champion, id=f"campea-{champion.id}", parents=())
             games.append((luna, opponent))
             games.append((opponent, luna))
     if config.paired:
@@ -329,7 +329,7 @@ def next_population(ranked: list[Genome], config: EvolutionConfig, generation: i
     new: list[Genome] = []
     tag = config.run_tag
     for i, g in enumerate(ranked[: config.elite]):
-        new.append(Genome(dict(g.genes), id=_ident(generation, i, tag), parents=(g.id,)))
+        new.append(replace(g, genes=dict(g.genes), id=_ident(generation, i, tag), parents=(g.id,)))
     while len(new) < config.population:
         a = tournament_select(ranked, config.tournament_size, rng)
         b = tournament_select(ranked, config.tournament_size, rng)
@@ -601,7 +601,7 @@ def evolve(
             )
             champion = ranked[0]
             if all(champion.genes != h.genes for h in hall):
-                hall.append(Genome(dict(champion.genes), id=champion.id))
+                hall.append(replace(champion, genes=dict(champion.genes), parents=()))
             population = next_population(ranked, config, generation + 1)
             # A elite (primeiras da nova população) leva os resultados acumulados, com a
             # lista de partidas para o Bradley–Terry da geração seguinte.

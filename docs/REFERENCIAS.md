@@ -25,6 +25,14 @@ Base científica e técnica das escolhas do projeto. Artigos revisados por pares
 - **Maron, O., & Moore, A. W. (1997).** The racing algorithm: model selection for lazy learners. *Artificial Intelligence Review*, 11(1–5), 193–225.
   Gasta avaliações extras só nos candidatos que ainda não se separaram estatisticamente. Base das partidas extras na fronteira da elite.
 
+## Função de avaliação
+
+- **Buro, M. (1999).** From simple features to sophisticated evaluation functions. *Computers and Games (CG 1998)*, LNCS 1558, 126–145. Springer.
+  Combina muitas características simples da posição e ajusta os pesos por regressão a partir de posições rotuladas, em vez de à mão. É a base do ajuste da avaliação da `luna-v9` (`luna/avaliacao_ampla.py`), com a nota do Stockfish 16 como rótulo. O uso de um motor forte como mentor vem de David et al. (2014), acima.
+
+- **Berliner, H. J. (1979).** On the construction of evaluation functions for large domains. *Proceedings of IJCAI 1979*, 53–55.
+  Mostra que uma avaliação que troca de regra de repente, de uma fase da partida para outra, faz o programa errar na fronteira, e propõe coeficientes que mudam aos poucos. Base dos pesos de meio-jogo e de final interpolados pelo material.
+
 ## Busca
 
 - **Knuth, D. E., & Moore, R. W. (1975).** An analysis of alpha-beta pruning. *Artificial Intelligence*, 6(4), 293–326.

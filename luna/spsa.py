@@ -40,7 +40,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional
 
-from luna.genome import FIXED_GENE_NAMES, GENE_NAMES, GENE_SPECS, INTEGER_GENES, Genome
+from luna.genome import (
+    FIXED_GENE_NAMES,
+    GENE_NAMES,
+    GENE_SPECS,
+    INTEGER_GENES,
+    Genome,
+    exige_so_genes,
+)
 from luna.openings import BOOKS, book_hash
 from luna.storage import read_jsonl
 
@@ -267,6 +274,7 @@ def run_spsa(
     else:
         cfg = cfg or SPSAConfig()
         base_v = load_version(cfg.base)
+        exige_so_genes(base_v.genome, "spsa")
         base_genes = dict(base_v.genome.genes)
         u0 = to_u(base_genes)
         if any(x < cfg.c or x > 1 - cfg.c for x in u0):

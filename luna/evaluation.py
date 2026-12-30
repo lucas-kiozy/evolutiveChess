@@ -109,15 +109,67 @@ MATE_SCORE = 100_000
 #: Tabelas por código de peça do motor próprio (1 = peão ... 5 = dama), para o caminho rápido.
 _PST_W_BY_KIND = [None] + [PST_WHITE[k] for k in "PNBRQ"]
 _PST_B_BY_KIND = [None] + [PST_BLACK[k] for k in "PNBRQ"]
+_KIND = {"P": 1, "N": 2, "B": 3, "R": 4, "Q": 5, "K": 6}
 _GENE_BY_KIND = (None, "pawn", "knight", "bishop", "rook", "queen")
 
 
 def evaluate(state: GameState, genome: Genome) -> float:
     """Avaliação estática do ponto de vista do lado que vai jogar."""
     squares_of = getattr(state, "board_squares", None)
+    if genome.ampla is not None:
+        return _evaluate_ampla(state, genome, squares_of)
     if squares_of is not None:
         return _evaluate_squares(squares_of(), state, genome.genes)
     return _evaluate_generic(state, genome.genes)
+
+
+def _evaluate_ampla(state, genome, squares_of) -> float:
+    """Avaliação ampla (``luna.avaliacao_ampla``) mais o "mop-up" dos finais."""
+    from luna.avaliacao_ampla import Pesos, avalia
+
+    if squares_of is not None:
+        squares = squares_of()
+    else:
+        squares = [0] * 64
+        for square, piece, white in state.pieces():
+            squares[square] = _KIND[piece] if white else -_KIND[piece]
+    pesos = genome.pesos_ampla
+    if pesos is None:
+        pesos = genome.pesos_ampla = Pesos(genome.ampla)
+    white = state.white_to_move
+    score = avalia(squares, white, pesos) + _mop_up(squares, genome.genes)
+    return score if white else -score
+
+
+def _mop_up(squares, g) -> float:
+    """O mesmo termo de ``_evaluate_rest`` para dar mate com vantagem no final."""
+    material = other = 0.0
+    kings = [0, 0]
+    for square in range(64):
+        p = squares[square]
+        if not p:
+            continue
+        if p == 6:
+            kings[1] = square
+        elif p == -6:
+            kings[0] = square
+        else:
+            value = g[_GENE_BY_KIND[p if p > 0 else -p]]
+            material += value if p > 0 else -value
+            if p != 1 and p != -1:
+                other += value
+    if other > 2 * g["rook"] + g["bishop"] or abs(material) < g["bishop"]:
+        return 0.0
+    return _king_chase(kings, material > 0, g)
+
+
+def _king_chase(kings, white_strong: bool, g) -> float:
+    weak_king = kings[0 if white_strong else 1]
+    wf, wr = weak_king & 7, weak_king >> 3
+    to_center = max(3 - wf, wf - 4) + max(3 - wr, wr - 4)  # 0 no centro, 6 no canto
+    distance = abs((kings[0] & 7) - (kings[1] & 7)) + abs((kings[0] >> 3) - (kings[1] >> 3))
+    mop_up = g["king_edge"] * to_center + g["king_proximity"] * (14 - distance)
+    return mop_up if white_strong else -mop_up
 
 
 def _evaluate_squares(squares, state, g) -> float:
@@ -277,13 +329,7 @@ def _evaluate_rest(
     # borda e aproximar o próprio rei, que é como se dá mate com torre ou dama
     # ("mop-up"). Sem isso a Luna empatava finais ganhos pelo limite de lances.
     if endgame and (g["king_edge"] or g["king_proximity"]) and abs(material) >= g["bishop"]:
-        strong = 1 if material > 0 else 0
-        weak_king = kings[1 - strong]
-        wf, wr = weak_king & 7, weak_king >> 3
-        to_center = max(3 - wf, wf - 4) + max(3 - wr, wr - 4)  # 0 no centro, 6 no canto
-        distance = abs((kings[0] & 7) - (kings[1] & 7)) + abs((kings[0] >> 3) - (kings[1] >> 3))
-        mop_up = g["king_edge"] * to_center + g["king_proximity"] * (14 - distance)
-        score += mop_up if strong else -mop_up
+        score += _king_chase(kings, material > 0, g)
 
     if g["mobility"]:
         diff = getattr(state, "mobility_diff", None)
