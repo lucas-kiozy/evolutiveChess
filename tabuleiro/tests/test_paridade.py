@@ -16,6 +16,7 @@ from luna.evaluation import evaluate
 from luna.promotion import OFFICIAL_SEARCH_FLAGS
 from luna.search import SearchConfig, Searcher
 from luna.versions import load_version, official_name
+from tools.embutir_nativo import resumo_da_fonte
 
 HTML = Path(__file__).parents[1] / "tabuleiro.html"
 #: Posições com o rei exposto, a primeira com o lance que só o resgate troca a 6 mil nós.
@@ -30,6 +31,12 @@ FENS = [
 NODES = 6000
 
 
+#: Sem e com a poda por futilidade; em JS e no núcleo em C (WebAssembly), que são a mesma busca.
+CONFIGS = [
+    {"futility": f, "stable_drop": f, "native": n} for f in (False, True) for n in (False, True)
+]
+
+
 def _html():
     return HTML.read_text(encoding="utf8")
 
@@ -39,6 +46,8 @@ def _node(corpo: str, entrada) -> list:
         re.search(rf'<script id="{i}">(.*?)</script>', _html(), re.S).group(1)
         for i in ("srcEngine", "srcLuna")
     ]
+    wasm = re.search(r'id="lunaWasm"[^>]*>([^<]*)<', _html()).group(1)
+    partes.insert(0, f'globalThis.LUNA_WASM = "{wasm}";\n')
     fim = "\n;const X = JSON.parse(require('fs').readFileSync(0));\n" + corpo
     r = subprocess.run(
         ["node", "-e", "".join(partes) + fim],
@@ -73,17 +82,50 @@ def test_avaliacao_igual_a_do_python():
     assert js == pytest.approx(py, abs=1e-6)
 
 
+def test_webassembly_em_dia():
+    fonte = re.search(r'id="lunaWasm" data-fonte="(\w+)"', _html()).group(1)
+    assert fonte == resumo_da_fonte(), "rode python tools/embutir_nativo.py"
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="precisa de node")
-def test_busca_igual_a_do_python():
+@pytest.mark.parametrize("flags", CONFIGS, ids=lambda f: f"poda={f['futility']},c={f['native']}")
+def test_busca_igual_a_do_python(flags):
     genome = load_version(official_name()).genome
-    cfg = {"depth": 30, "node_limit": NODES, "null_move": True, **OFFICIAL_SEARCH_FLAGS}
+    cfg = {"depth": 30, "node_limit": NODES, "null_move": True, **OFFICIAL_SEARCH_FLAGS, **flags}
     corpo = """console.log(JSON.stringify(X.fens.map(f => {
-      const s = new Searcher(X.genes, X.cfg), m = s.chooseMove(new Board(f));
-      return [m.uci, s.lastScore, s.nodes];
+      const s = new Searcher(X.genes, X.cfg), b = new Board(f), m = s.chooseMove(b);
+      return [m.uci, s.lastScore, s.nodes, s.pv(b, m, 8).map(x => x.uci), !!s.nucleo];
     })))"""
     js = _node(corpo, {"fens": FENS, "genes": _best()["genes"], "cfg": cfg})
-    for fen, (uci, score, nodes) in zip(FENS, js):
+    for fen, (uci, score, nodes, linha, em_c) in zip(FENS, js):
+        assert em_c == flags["native"] and linha[0] == uci
         state = new_game("chess_engine", fen)
-        s = Searcher(genome, SearchConfig(noise=0.0, **cfg))
+        s = Searcher(genome, SearchConfig(noise=0.0, **{**cfg, "native": False}))
         assert state.uci(s.choose_move(state)) == uci, fen
         assert (s.last_score, s.nodes) == (pytest.approx(score, abs=1e-6), nodes), fen
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="precisa de node")
+def test_partida_no_webassembly_igual_a_do_js():
+    """Vários lances com o mesmo Searcher: tabela e history mantidas e posições repetidas."""
+    cfg = {
+        "depth": 30,
+        "node_limit": 2500,
+        "null_move": True,
+        **OFFICIAL_SEARCH_FLAGS,
+        **CONFIGS[-1],
+    }
+    corpo = """const js = new Searcher(X.genes, { ...X.cfg, native: false });
+    const c = new Searcher(X.genes, X.cfg);
+    const b = new Board(X.fen), r = [];
+    for (let i = 0; i < 16 && b.legalMoves().length; i++) {
+      const m = js.chooseMove(b), n = c.chooseMove(b);
+      const linhas = [js.pv(b, m, 6), c.pv(b, n, 6)].map(l => l.map(x => x.uci).join());
+      r.push([m.uci, js.lastScore, js.nodes, n.uci, c.lastScore, c.nodes, linhas[0] === linhas[1]]);
+      b.push(m);
+    }
+    console.log(JSON.stringify(r))"""
+    genes = _best()["genes"]
+    fen = "4r1k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1"
+    for a, x, n, b, y, k, linha in _node(corpo, {"fen": fen, "genes": genes, "cfg": cfg}):
+        assert (a, x, n) == (b, y, k) and linha

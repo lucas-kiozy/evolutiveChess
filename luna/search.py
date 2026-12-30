@@ -75,9 +75,11 @@ from __future__ import annotations
 
 import random
 import time
+import warnings
 from dataclasses import dataclass
 from typing import Optional
 
+from chess_engine import Board
 from luna.evaluation import MATE_SCORE, evaluate
 from luna.game_interface import GameState, Move
 from luna.genome import Genome
@@ -103,6 +105,12 @@ DELTA_MARGIN = 200.0  # folga da poda delta na quiescência, em centipeões
 _GENE_OF = {"P": "pawn", "N": "knight", "B": "bishop", "R": "rook", "Q": "queen"}
 RESCUE_DROP = 100.0  # queda, em centipeões, que aciona o resgate na raiz (``rescue``)
 RESCUE_FRACTION = 0.05  # tempo ou nós do resgate, como fração do limite do lance
+FUTILITY_REVERSE_DEPTH = 3  # futilidade reversa: até esta profundidade restante (``futility``)
+FUTILITY_DEPTH = 2  # futilidade nos lances quietos: até esta profundidade restante
+FUTILITY_MARGIN = 120.0  # folga por meio-lance das duas, em centipeões
+NULL_WINDOW = 1.5  # janelas até esta largura são nulas (a folga cobre o ponto flutuante)
+STABLE_DROP = 100.0  # queda do pico recente que impede a parada antecipada (``stable_drop``)
+STABLE_WINDOW = 6  # camadas em que esse pico é procurado
 NULL_REDUCTION = 2  # R: quanto a busca depois do lance nulo é mais rasa (3 com depth >= 6)
 
 
@@ -172,6 +180,19 @@ class FixedTT:
             keys[i], data[i], gens[i] = key, (depth, score, flag, move), gen
         else:
             keys[i + 1], data[i + 1], gens[i + 1] = key, (depth, score, flag, move), gen
+
+
+#: O que o núcleo em C faz sempre: a busca oficial (ver ``SearchConfig.native``).
+NATIVE_FLAGS = (
+    "heuristics",
+    "null_move",
+    "lmr",
+    "pvs",
+    "qs_see",
+    "qs_evasions",
+    "order_see",
+    "tt_fixed",
+)
 
 
 @dataclass
@@ -286,6 +307,22 @@ class SearchConfig:
     # lances são buscados mais rasos, com um limite próprio e pequeno, e o melhor deles é
     # jogado se superar a nota nova do lance que caiu. Desligada até passar na SPRT.
     rescue: bool = False
+    # Poda por futilidade (Heinz 1998, "Extended futility pruning", ICCA Journal 21(2):75-83)
+    # e a versão reversa (prática técnica): perto do fim da busca, fora de xeque e só nas
+    # janelas nulas, a nota estática com folga já decide. Se ela passa de beta, o nó volta na
+    # hora; se nem com a folga chega a alpha, os lances quietos que não dão xeque são
+    # pulados. Exige ``pvs`` para ter janelas nulas. Na
+    # busca oficial desde a luna-v10, junto com ``stable_drop``: +106 ± 20 Elo (216 partidas).
+    futility: bool = False
+    # A parada antecipada por "lance estável" olhava só se o lance se repetia. Num lance que
+    # perde, a nota cai, mas o lance se repete por falta de outro melhor à vista, e a busca
+    # parava cedo. Com a opção, uma queda de ``STABLE_DROP`` desde o pico das últimas
+    # ``STABLE_WINDOW`` camadas impede essa parada.
+    stable_drop: bool = False
+    # Busca abaixo da raiz em C (``luna/nativo``), 11 a 15x mais rápida. Mesma árvore, lance e
+    # nota: só muda quanto cabe no tempo. O C só sabe a busca oficial com a avaliação ampla; nos
+    # outros casos, ou sem compilador C na máquina, a busca segue no Python (``_abre_nucleo``).
+    native: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -316,6 +353,9 @@ class SearchConfig:
             "time_parity",
             "tt_fixed",
             "rescue",
+            "futility",
+            "stable_drop",
+            "native",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -383,6 +423,21 @@ class Searcher:
         self._unstable = False
         self._prev_iter_score: Optional[float] = None
         self._tables_side: Optional[bool] = None  # lado da raiz das tabelas guardadas
+        self._nucleo = self._abre_nucleo() if config.native else None
+        self._em_c = False  # a busca em curso usa o núcleo em C?
+
+    def _abre_nucleo(self):
+        """O núcleo em C, ou None quando a busca fica no Python: configuração ou avaliação
+        que o C não faz (as versões até a luna-v8) ou, com aviso, máquina que não o compila."""
+        from luna import nativo
+
+        c = self.config
+        if c.qs_checks or not self.genome.ampla or not all(getattr(c, k) for k in NATIVE_FLAGS):
+            return None
+        if nativo.carrega() is None:
+            warnings.warn(f"busca em C indisponível, usando a do Python: {nativo.motivo}")
+            return None
+        return nativo.Nucleo(self.genome, self.quiescence_depth, self.contempt, c.futility)
 
     def new_game(self) -> None:
         """Zera os créditos de extensão, o relógio e as tabelas (uma partida nova começa)."""
@@ -392,6 +447,8 @@ class Searcher:
         self._clear_tt()
 
     def _clear_tt(self) -> None:
+        if self._nucleo is not None:
+            self._nucleo.lib.motor_novo_lance(self._nucleo.m, 0)
         if isinstance(self._tt, FixedTT):
             self._tt.clear()
         else:
@@ -410,10 +467,16 @@ class Searcher:
             self._history = {k: v // 2 for k, v in self._history.items() if v > 1}
             if isinstance(self._tt, FixedTT):
                 self._tt.new_search()
+            if self._nucleo is not None:
+                self._nucleo.lib.motor_novo_lance(self._nucleo.m, 1)
         else:
             self._killers, self._history = {}, {}
             self._clear_tt()
         self._tables_side = state.white_to_move
+        board = getattr(state, "_board", None)
+        self._em_c = self._nucleo is not None and isinstance(board, Board)
+        if self._em_c:
+            self._nucleo.posicao(board)
         if self.config.budget is not None:
             return self._choose_budgeted(state, moves, depth)
         limit = self.config.time_limit
@@ -455,6 +518,17 @@ class Searcher:
             self._node_cap = None
         self.last_score = best_real
         return best_move
+
+    def _static(self, state: GameState) -> float:
+        """Avaliação estática do ponto de vista de quem joga, com cache."""
+        until = self._tb_until
+        ckey = (state.key(), bool(until) and state.fullmove > until)
+        value = self._eval_cache.get(ckey)
+        if value is None:
+            if len(self._eval_cache) >= EVAL_CACHE_SIZE:
+                self._eval_cache.clear()
+            value = self._eval_cache[ckey] = evaluate(state, self.genome)
+        return value
 
     def _must_rescue(self, moves: list, best_move, best_real: float, prev) -> bool:
         """O lance da camada anterior despencou na camada interrompida e nada o superou."""
@@ -597,6 +671,10 @@ class Searcher:
         n = self.config.budget.stable_depths
         if len(done) < n:
             return False
+        if self.config.stable_drop:
+            pico = max(score for _, _, score, _ in done[-STABLE_WINDOW:])
+            if done[-1][2] <= pico - STABLE_DROP:
+                return False
         last = done[-n:]
         return len({m for _, m, _, _ in last}) == 1 and not self._unstable
 
@@ -646,13 +724,11 @@ class Searcher:
             # superior, e nem o maior ruído possível o faria vencer. O ruído entra
             # apenas na comparação, nunca em alpha, e não se aplica a mates.
             alpha = max(best_score - noise, lo)
-            state.push(move)
             try:
-                score = -self._negamax(state, depth - 1, -hi, -alpha, 1, self.check_extensions)
+                score = self._busca_lance(state, move, depth, alpha, hi)
             except _Timeout:
                 found = (best_move, best_real) if best_score > -INF else None
                 raise _Timeout(found) from None
-            state.pop()
             if i == 0 and self.config.rescue and self.config.budget is not None:
                 self._reserve_rescue(score)
             if self._extend_to is not None and depth >= self._unstable_depth():
@@ -670,6 +746,32 @@ class Searcher:
             if score > best_score:
                 best_move, best_score, best_real = move, score, real
         return best_move, best_real, best_score
+
+    def _busca_lance(
+        self, state: GameState, move: Move, depth: int, alpha: float, beta: float
+    ) -> float:
+        """Nota de um lance da raiz, no núcleo em C ou no Python. Levanta ``_Timeout``."""
+        if not self._em_c:
+            state.push(move)
+            score = -self._negamax(state, depth - 1, -beta, -alpha, 1, self.check_extensions)
+            state.pop()
+            return score
+        lib, m, now = self._nucleo.lib, self._nucleo.m, time.monotonic()
+        lib.motor_conta_nos(m, self.nodes)
+        lib.motor_limites(
+            m,
+            INF if self._deadline is None else self._deadline - now,
+            INF if self._extend_to is None else self._extend_to - now,
+            self._unstable,
+            INF if self._node_cap is None else self._node_cap,
+        )
+        score = lib.motor_busca(m, move, depth, alpha, beta, self.check_extensions)
+        self.nodes = int(lib.motor_nos(m))
+        if lib.motor_estendeu(m):
+            self._deadline, self._extend_to = self._extend_to, None
+        if lib.motor_parou(m):
+            raise _Timeout
+        return score
 
     def _reserve_rescue(self, score: float) -> None:
         """O lance da camada anterior despencou: adianta os tetos para o resgate caber neles."""
@@ -757,6 +859,20 @@ class Searcher:
         moves = state.legal_moves()
         if not moves:
             return -(MATE_SCORE - ply) if in_check else self._draw_score(ply)
+        # Futilidade (ver ``SearchConfig.futility``): só em janela nula e longe de mate.
+        futile = False
+        if (
+            self.config.futility
+            and depth <= FUTILITY_REVERSE_DEPTH
+            and not in_check
+            and beta - alpha <= NULL_WINDOW
+            and abs(beta) < MATE_SCORE - MAX_PLY
+        ):
+            static = self._static(state)
+            if null_ok and static - FUTILITY_MARGIN * depth >= beta:
+                return static
+            if depth <= FUTILITY_DEPTH and static + FUTILITY_MARGIN * depth <= alpha:
+                futile = True
         # Poda por lance nulo (Beal 1990, "A generalised quiescence search algorithm",
         # *Artificial Intelligence* 43:85-98; Donninger 1993, *ICCA Journal* 16(3):137-143):
         # se mesmo passando a vez a posição ainda bate beta numa busca R meios-lances mais
@@ -795,6 +911,9 @@ class Searcher:
         for i, move in enumerate(ordered):
             quiet = not (state.is_capture(move) or state.is_promotion(move))
             state.push(move)
+            if futile and quiet and i > 0 and not state.is_check():
+                state.pop()
+                continue
             reduce = 0
             if (
                 lmr
@@ -898,13 +1017,7 @@ class Searcher:
     ) -> float:
         if self.config.qs_evasions and qdepth > QS_EVASION_FLOOR and state.is_check():
             return self._qs_evasions(state, alpha, beta, ply, qdepth)
-        until = self._tb_until
-        ckey = (state.key(), bool(until) and state.fullmove > until)
-        stand_pat = self._eval_cache.get(ckey)
-        if stand_pat is None:
-            if len(self._eval_cache) >= EVAL_CACHE_SIZE:
-                self._eval_cache.clear()
-            stand_pat = self._eval_cache[ckey] = evaluate(state, self.genome)
+        stand_pat = self._static(state)
         if qdepth <= 0 or stand_pat >= beta:
             return stand_pat
         if stand_pat > alpha:

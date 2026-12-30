@@ -109,6 +109,9 @@ OFFICIAL_NULL_MOVE = True
 #: oficial, a 20 s (204 partidas, H1; luna-treinos/catraca-busca2/).
 #: ``rescue`` entrou com a luna-v9: quando o tempo acaba logo depois de o melhor lance ser
 #: refutado, a busca procura outro em vez de jogá-lo (luna-treinos/v9/oficial/).
+#: As três últimas são da luna-v10: poda por futilidade e parada antecipada que olha a queda da
+#: nota (+106 ± 20 Elo a 1 s por lance, os dois lados em C, 216 partidas, H1;
+#: luna-treinos/v10/futilidade-c/) e a busca em C (luna-treinos/v10/oficial/).
 OFFICIAL_SEARCH_FLAGS = {
     "lmr": True,
     "pvs": True,
@@ -119,6 +122,9 @@ OFFICIAL_SEARCH_FLAGS = {
     "time_parity": True,
     "tt_fixed": True,
     "rescue": True,
+    "futility": True,
+    "stable_drop": True,
+    "native": True,
 }
 #: Opções da busca oficial de uma versão salva sem o campo ``busca_oficial`` (todas até a
 #: luna-v6.2): lance nulo ligado, sem LMR, PVS, tabelas mantidas nem SEE. É a busca da
@@ -137,6 +143,9 @@ LEGACY_OFFICIAL_FLAGS = {
     "time_parity": False,
     "tt_fixed": False,
     "rescue": False,
+    "futility": False,
+    "stable_drop": False,
+    "native": False,
 }
 #: Profundidade fixa usada até 2026-10-31 (luna-v2 a luna-v4 foram medidas assim).
 OFFICIAL_DEPTH = 3
@@ -738,4 +747,9 @@ def parse_search(spec: str) -> dict:
         if key not in d:
             raise ValueError(f"campo de busca desconhecido: {key!r}")
         d[key] = json.loads(value)
+    if d["native"]:
+        from luna import nativo
+
+        if nativo.carrega() is None:
+            raise RuntimeError(f"native=true pede a busca em C, indisponível: {nativo.motivo}")
     return asdict(SearchConfig.from_dict(d))

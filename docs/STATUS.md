@@ -1,11 +1,11 @@
 # Relatório de status do projeto
 
-**Última atualização:** 2026-12-30 (`luna-v9` vira a Luna oficial)
+**Última atualização:** 2026-12-30 (`luna-v10`: busca em C e poda por futilidade)
 **Atualizado por:** agente de documentação ([.claude/agents/documentador.md](../.claude/agents/documentador.md))
 
 Este relatório é atualizado depois de cada alteração concluída no repositório. Itens de PRs ainda em revisão aparecem como `[~]` e só passam a `[x]` quando o PR é mergeado no `main`.
 
-**Último commit do `main` coberto:** `a920ebc`
+**Último commit do `main` coberto:** `396afbd`
 
 Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ ]` não iniciado
 
@@ -79,6 +79,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 | 2026-12-27 | `luna-v8`: os pesos da `luna-v7` com `qs_evasions`, `order_see`, `time_parity` e `tt_fixed` na busca oficial. Etapa oficial da catraca, 20 s por lance, SPRT [−10, +15], alfa = beta = 5%: **+50 ± 20 Elo** em 204 partidas (88 vitórias, 57 empates, 59 derrotas; H1; +40 com a correção da parada). A `luna-v7` continua com a busca com que foi medida. O tabuleiro tem as mesmas quatro opções, conferidas contra o Python em 84 buscas de profundidade 4 e 5 (mesmo lance, escore e nós); a tabela dele tem 524 mil posições, contra 2 milhões no Python. O rating da `luna-v8` ainda não foi medido | 2 e 4 | [PR #69](https://github.com/lucas-kiozy/evolutiveChess/pull/69) |
 | 2026-12-29 | Tabuleiro, aba Estudo: a barra de vantagem passa a ser do Stockfish 10 (WebAssembly, embutido por `tools/embutir_stockfish.py`), e a sugestão continua da Luna, com a nota do Stockfish e o lance melhor quando ela erra. Motivo: numa partida do Lucas com o rei exposto, a barra da Luna dava 8,2 às pretas onde o Stockfish 16 dá cerca de 1,8, e a Luna sugeria os dois erros decisivos (27...Rg7 e 36...e4). Nas 68 posições finais dessa partida, o erro médio da barra contra o Stockfish 16 cai de 17,8 para 6,7 pontos de chance de vitória. A fraqueza da Luna com rei exposto continua (teste `tabuleiro/tests/avaliacao.cjs`) | 6 | [PR #70](https://github.com/lucas-kiozy/evolutiveChess/pull/70) |
 | 2026-12-30 | `luna-v9` (pedido do Lucas: melhorar as sugestões da Luna, de preferência também jogando). **Avaliação nova** (`luna/avaliacao_ampla.py`): ataque ao rei, xeques seguros, ameaças, mobilidade por peça, peões passados em detalhe e pesos separados para o meio-jogo e o final; 75 pesos ajustados por regressão em 112.725 posições com nota do Stockfish 16. **Resgate na raiz** (`rescue`): na partida do Lucas, a `luna-v8` jogava 22...Rxg6, que o próprio cálculo já via levar mate, porque o tempo acabava antes de comparar outro lance. Catraca contra a `luna-v8`: etapa rápida +165 ± 34 Elo (88 partidas), confirmação **+136 ± 29** (166 partidas) e etapa oficial, a 20 s, **30-7-1 em 38 partidas** (+349 ± 111, H1; o teste parou cedo, em 19 pares, então o tamanho do ganho está exagerado). Rei exposto, 600 posições de partidas humanas fora do ajuste, 60 mil nós: perda média por lance 8,76 → 5,52 (−3,24 ± 0,59) e erros graves 103 → 62. Na partida do Lucas, 4,2 → 2,4, mas a Luna ainda joga 36...e4 e exagera a vantagem com o rei exposto. Mais extensões de xeque não deram ganho (−0,04 ± 0,16) e ficaram de fora. O tabuleiro joga igual ao Python (`tabuleiro/tests/test_paridade.py`). Rating ainda não medido | 2, 4 e 6 | [PR #71](https://github.com/lucas-kiozy/evolutiveChess/pull/71) |
+| 2026-12-30 | `luna-v10` (escolha do Lucas entre os caminhos dos especialistas: "busca primeiro, depois C"). **Busca:** poda por futilidade (Heinz 1998) e parada antecipada que não chama de estável um lance cuja nota despenca (`futility`, `stable_drop`): +106 ± 20 Elo em 216 partidas (112-56-48, H1), com os dois lados em C, a 1 s por lance. **Cálculo em C** (`luna/nativo/motor.c`, opção `native`): geração de lances, avaliação ampla, SEE, tabela de transposição e busca abaixo da raiz, com a árvore idêntica à do Python (mesmo lance, nota e nós em 600 posições a 20 mil nós) e de 11 a 15 vezes mais posições por segundo que no PyPy. A raiz, o tempo e o resgate continuam no Python e no JS. No tabuleiro o mesmo C roda em WebAssembly (31 KB, `tools/embutir_nativo.py`), e o JS fica de reserva. Etapa oficial contra a `luna-v9`, a 20 s: 28 vitórias, 6 empates e nenhuma derrota (+406 ± 151 Elo, exagerado pela parada cedo), em 34 partidas (H1). Em 600 posições de rei exposto, com um décimo do tempo oficial (2 s), a perda média por lance caiu de 5,19 para 2,01 pontos de chance de vitória e os erros graves, de 59 para 14. Na partida do Lucas ela já não joga 27...Rg7 nem 36...e4. Rating ainda não medido | 2, 4 e 6 | [PR #72](https://github.com/lucas-kiozy/evolutiveChess/pull/72) |
 
 ---
 
@@ -142,8 +143,11 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 - [x] Velocidade: 7 a 8 s por geração de 8 partidas com o `chess_engine` (8 Lunas, profundidade 2, 4 CPUs)
 - [x] Corrigido o ruído na escolha do lance, que fazia a Luna jogar quase ao acaso (apontado na revisão de código)
 - [x] `luna-v9`: avaliação ampla e resgate na raiz (PR #71)
-- [ ] Medir o rating da `luna-v9` contra o Stockfish
-- [ ] Rei exposto: a `luna-v9` ainda exagera a vantagem e joga 36...e4 na partida do Lucas; próximo passo é uma rede pequena do tipo NNUE
+- [x] `luna-v10`: busca em C, poda por futilidade e parada antecipada corrigida (PR #72)
+- [ ] Medir o rating da `luna-v10` contra o Stockfish
+- [ ] Busca: testar a extensão de xeque 6 junto com a futilidade e as janelas de aspiração, agora em C (sugestões dos especialistas de 2026-12-30)
+- [ ] Rei exposto: a avaliação ainda exagera a vantagem; o terceiro passo sugerido pelos especialistas é uma rede pequena do tipo NNUE
+- [ ] Treino e SPSA com a busca em C (hoje usam a do Python)
 - [ ] SPSA e Texel com os pesos da avaliação ampla (hoje recusam a `luna-v9`)
 
 ### Etapa 3 — Self-play paralelo e seleção de descendentes
@@ -334,6 +338,8 @@ No `main` desde 2026-10-07 pelo [PR #4](https://github.com/lucas-kiozy/evolutive
 | 2026-12-19 | A Luna com a busca nova (pesos da `luna-v6.2`) se chama `luna-v7` e vira a oficial | Lucas |
 | 2026-12-27 | A Luna com as quatro melhorias de busca (pesos da `luna-v7`) se chama `luna-v8` e vira a oficial | Lucas |
 | 2026-12-30 | A Luna com a avaliação nova e o resgate na busca se chama `luna-v9` e vira a oficial, também no tabuleiro publicado | Lucas |
+| 2026-12-30 | Para a Luna não errar 27...Rg7 e 36...e4: primeiro a poda e a parada da busca, testadas em partidas, e depois o cálculo em C, com nova catraca. A rede pequena na avaliação fica para decidir depois | Lucas |
+| 2026-12-30 | A Luna com a busca em C, a poda por futilidade e a parada corrigida (pesos da `luna-v9`) se chama `luna-v10` e vira a oficial, também no tabuleiro publicado | Lucas |
 
 ---
 
@@ -419,3 +425,4 @@ Pontos que precisam de decisão do Lucas ou da frente responsável antes ou dura
 | 2026-12-19 | LMR + PVS + tabelas mantidas (+45 ± 12 Elo) e quiescência com SEE (+26 ± 8 Elo) aceitas a 3 s por lance; pacote aprovado na etapa oficial da catraca, +108 ± 32 Elo em 80 partidas (H1); busca oficial e tabuleiro com o pacote; `luna-v7` vira a oficial |
 | 2026-12-27 | Pacote de busca da `luna-v8` aprovado nas duas etapas da catraca (+22 ± 8 Elo a 3 s; +50 ± 20 Elo a 20 s, 204 partidas); busca oficial e tabuleiro com o pacote |
 | 2026-12-29 | `luna-v9` aprovada nas duas etapas da catraca contra a `luna-v8` (+136 ± 29 Elo na confirmação; 30-7-1 a 20 s); vira a oficial em 2026-12-30 (PR #71) |
+| 2026-12-30 | Busca em C, futilidade e parada corrigida aprovadas contra a `luna-v9` (+106 ± 20 Elo da poda, com os dois lados em C; 28-6-0 a 20 s) (PR #72) |
