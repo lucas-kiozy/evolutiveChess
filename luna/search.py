@@ -103,6 +103,12 @@ DELTA_MARGIN = 200.0  # folga da poda delta na quiescência, em centipeões
 _GENE_OF = {"P": "pawn", "N": "knight", "B": "bishop", "R": "rook", "Q": "queen"}
 RESCUE_DROP = 100.0  # queda, em centipeões, que aciona o resgate na raiz (``rescue``)
 RESCUE_FRACTION = 0.05  # tempo ou nós do resgate, como fração do limite do lance
+FUTILITY_REVERSE_DEPTH = 3  # futilidade reversa: até esta profundidade restante (``futility``)
+FUTILITY_DEPTH = 2  # futilidade nos lances quietos: até esta profundidade restante
+FUTILITY_MARGIN = 120.0  # folga por meio-lance das duas, em centipeões
+NULL_WINDOW = 1.5  # janelas até esta largura são nulas (a folga cobre o ponto flutuante)
+STABLE_DROP = 100.0  # queda do pico recente que impede a parada antecipada (``stable_drop``)
+STABLE_WINDOW = 6  # camadas em que esse pico é procurado
 NULL_REDUCTION = 2  # R: quanto a busca depois do lance nulo é mais rasa (3 com depth >= 6)
 
 
@@ -286,6 +292,17 @@ class SearchConfig:
     # lances são buscados mais rasos, com um limite próprio e pequeno, e o melhor deles é
     # jogado se superar a nota nova do lance que caiu. Desligada até passar na SPRT.
     rescue: bool = False
+    # Poda por futilidade (Heinz 1998, "Extended futility pruning", ICCA Journal 21(2):75-83)
+    # e a versão reversa (prática técnica): perto do fim da busca, fora de xeque e só nas
+    # janelas nulas, a nota estática com folga já decide. Se ela passa de beta, o nó volta na
+    # hora; se nem com a folga chega a alpha, os lances quietos que não dão xeque são
+    # pulados. Exige ``pvs`` para ter janelas nulas. Desligada até passar na SPRT.
+    futility: bool = False
+    # A parada antecipada por "lance estável" olhava só se o lance se repetia. Num lance que
+    # perde, a nota cai, mas o lance se repete por falta de outro melhor à vista, e a busca
+    # parava cedo. Com a opção, uma queda de ``STABLE_DROP`` desde o pico das últimas
+    # ``STABLE_WINDOW`` camadas impede essa parada. Desligada até passar na SPRT.
+    stable_drop: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> "SearchConfig":
@@ -316,6 +333,8 @@ class SearchConfig:
             "time_parity",
             "tt_fixed",
             "rescue",
+            "futility",
+            "stable_drop",
         )
         kwargs = {k: d[k] for k in keys if k in d}
         if isinstance(kwargs.get("budget"), dict):
@@ -455,6 +474,17 @@ class Searcher:
             self._node_cap = None
         self.last_score = best_real
         return best_move
+
+    def _static(self, state: GameState) -> float:
+        """Avaliação estática do ponto de vista de quem joga, com cache."""
+        until = self._tb_until
+        ckey = (state.key(), bool(until) and state.fullmove > until)
+        value = self._eval_cache.get(ckey)
+        if value is None:
+            if len(self._eval_cache) >= EVAL_CACHE_SIZE:
+                self._eval_cache.clear()
+            value = self._eval_cache[ckey] = evaluate(state, self.genome)
+        return value
 
     def _must_rescue(self, moves: list, best_move, best_real: float, prev) -> bool:
         """O lance da camada anterior despencou na camada interrompida e nada o superou."""
@@ -597,6 +627,10 @@ class Searcher:
         n = self.config.budget.stable_depths
         if len(done) < n:
             return False
+        if self.config.stable_drop:
+            pico = max(score for _, _, score, _ in done[-STABLE_WINDOW:])
+            if done[-1][2] <= pico - STABLE_DROP:
+                return False
         last = done[-n:]
         return len({m for _, m, _, _ in last}) == 1 and not self._unstable
 
@@ -757,6 +791,20 @@ class Searcher:
         moves = state.legal_moves()
         if not moves:
             return -(MATE_SCORE - ply) if in_check else self._draw_score(ply)
+        # Futilidade (ver ``SearchConfig.futility``): só em janela nula e longe de mate.
+        futile = False
+        if (
+            self.config.futility
+            and depth <= FUTILITY_REVERSE_DEPTH
+            and not in_check
+            and beta - alpha <= NULL_WINDOW
+            and abs(beta) < MATE_SCORE - MAX_PLY
+        ):
+            static = self._static(state)
+            if null_ok and static - FUTILITY_MARGIN * depth >= beta:
+                return static
+            if depth <= FUTILITY_DEPTH and static + FUTILITY_MARGIN * depth <= alpha:
+                futile = True
         # Poda por lance nulo (Beal 1990, "A generalised quiescence search algorithm",
         # *Artificial Intelligence* 43:85-98; Donninger 1993, *ICCA Journal* 16(3):137-143):
         # se mesmo passando a vez a posição ainda bate beta numa busca R meios-lances mais
@@ -795,6 +843,9 @@ class Searcher:
         for i, move in enumerate(ordered):
             quiet = not (state.is_capture(move) or state.is_promotion(move))
             state.push(move)
+            if futile and quiet and i > 0 and not state.is_check():
+                state.pop()
+                continue
             reduce = 0
             if (
                 lmr
@@ -898,13 +949,7 @@ class Searcher:
     ) -> float:
         if self.config.qs_evasions and qdepth > QS_EVASION_FLOOR and state.is_check():
             return self._qs_evasions(state, alpha, beta, ply, qdepth)
-        until = self._tb_until
-        ckey = (state.key(), bool(until) and state.fullmove > until)
-        stand_pat = self._eval_cache.get(ckey)
-        if stand_pat is None:
-            if len(self._eval_cache) >= EVAL_CACHE_SIZE:
-                self._eval_cache.clear()
-            stand_pat = self._eval_cache[ckey] = evaluate(state, self.genome)
+        stand_pat = self._static(state)
         if qdepth <= 0 or stand_pat >= beta:
             return stand_pat
         if stand_pat > alpha:
