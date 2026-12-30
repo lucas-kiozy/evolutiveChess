@@ -9,6 +9,10 @@ No Stockfish 16 a faixa aceita vai de 1320 a 3190.
 Importante: CCRL não é a escala do Lichess (Glicko-2) nem a da FIDE. O número
 obtido aqui é uma estimativa offline para saber *quando* tentar o Lichess; o
 rating real só aparece depois de jogar lá.
+
+O Stockfish recebe a partida inteira, não só a posição. Até 2026-12-30 ele recebia só a FEN,
+não via as repetições, e o árbitro ainda declarava o empate um lance cedo demais (ver
+``rating.match.arbitra``); as medições até a ``luna-v7`` saíram altas.
 """
 
 from __future__ import annotations
@@ -21,6 +25,8 @@ from typing import Optional, Sequence
 
 import chess
 import chess.engine
+
+from rating.historico import segue
 
 #: Faixa de UCI_Elo do Stockfish 16 (verificada em tempo de execução).
 DEFAULT_MIN_ELO = 1320
@@ -90,9 +96,11 @@ class StockfishOpponent:
         self.movetime = movetime
         self._clock = time_control.base
         self._game_id: object = object()
+        self.board: Optional[chess.Board] = None
 
     def new_game(self, color: chess.Color | None = None) -> None:
         self._clock = self.time_control.base
+        self.board = None
         self._game_id = object()  # faz o python-chess mandar "ucinewgame"
 
     def _limit(self, board: chess.Board) -> chess.engine.Limit:
@@ -108,13 +116,14 @@ class StockfishOpponent:
         )
 
     def choose_move(self, fen: str, legal_moves: Sequence[str]) -> str:
-        board = chess.Board(fen)
+        board = self.board = segue(self.board, fen)
         start = time.monotonic()
         result = self.engine.play(board, self._limit(board), game=self._game_id)
         elapsed = time.monotonic() - start
         self._clock = self._clock - elapsed + self.time_control.increment
         if result.move is None:  # não deveria acontecer em posição não terminal
             return legal_moves[0]
+        board.push(result.move)
         return result.move.uci()
 
     def close(self) -> None:

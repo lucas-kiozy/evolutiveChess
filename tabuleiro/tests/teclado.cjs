@@ -141,7 +141,8 @@ const focused = pg => pg.evaluate(() => { const e = document.activeElement; retu
   const wChart = await pr.evaluate(() => document.querySelector('#evalChart svg').getBoundingClientRect().width);
   await pr.click('#evalChart svg', { position: { x: wChart - 4, y: 40 } });
   const ply = (await pr.textContent('#plyLbl')).split('/');
-  check(+ply[1] - +ply[0] <= 1, 'clique no fim do gráfico vai ao fim da partida: ' + ply.join('/'));
+  // O clique fica 4 px antes da borda: numa partida longa isso vale mais de um meio-lance
+  check(+ply[1] - +ply[0] <= Math.ceil(4 / wChart * +ply[1]), 'clique no fim do gráfico vai ao fim da partida: ' + ply.join('/'));
   check(errsR.length === 0, 'erros no replay: ' + errsR.join('; '));
 
   // Barra de vantagem (S6.3): aparece com a sugestão do Estudo e some fora dele

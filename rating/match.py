@@ -84,6 +84,20 @@ def _notify_new_game(player: MovePlayer, color: chess.Color) -> None:
         hook(color)
 
 
+def arbitra(board: chess.Board) -> Optional[chess.Outcome]:
+    """Fim de jogo com os empates que já aconteceram: terceira repetição e 50 lances completos.
+
+    ``board.outcome(claim_draw=True)`` não serve: ele também encerra quando *existe* um lance
+    que completaria a repetição, mesmo que quem está ganhando não vá jogá-lo.
+    """
+    outcome = board.outcome(claim_draw=False)
+    if outcome is None and board.is_repetition(3):
+        return chess.Outcome(chess.Termination.THREEFOLD_REPETITION, None)
+    if outcome is None and board.is_fifty_moves():
+        return chess.Outcome(chess.Termination.FIFTY_MOVES, None)
+    return outcome
+
+
 def play_game(
     white: MovePlayer,
     black: MovePlayer,
@@ -105,7 +119,7 @@ def play_game(
     comments: list[str] = []
 
     while True:
-        outcome = board.outcome(claim_draw=True)
+        outcome = arbitra(board)
         if outcome is not None:
             result = outcome.result()
             termination = outcome.termination.name.lower()

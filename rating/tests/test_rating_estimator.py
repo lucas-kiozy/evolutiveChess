@@ -47,6 +47,20 @@ def test_play_game_random_vs_random_ends():
     assert "[Result" in res.pgn
 
 
+def test_empate_so_na_terceira_repeticao_de_fato():
+    """Com um lance que repetiria à disposição, a partida continua."""
+    vaivem = ["g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1"]
+    # Depois do sétimo lance, 4...Cg8 completaria a tripla repetição; as pretas jogam outra coisa.
+    seq = iter(vaivem + ["g7g5", "e2e4"])
+    p = FunctionPlayer(lambda fen, legal: next(seq))
+    res = play_game(p, p, max_plies=9)
+    assert res.termination == "max_plies" and res.plies == 9
+
+    seq = iter(vaivem + ["f6g8"])
+    res = play_game(p, p)
+    assert res.termination == "threefold_repetition" and res.plies == 8
+
+
 def test_illegal_move_loses():
     bad = FunctionPlayer(lambda fen, legal: "a1a8")
     res = play_game(bad, RandomPlayer(0))
