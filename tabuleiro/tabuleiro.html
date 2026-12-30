@@ -964,8 +964,9 @@ const withDefaults = genes => ({ ...LEGACY_DEFAULTS, ...genes });
 // mantidas entre os lances da partida e quiescência com SEE e poda delta. Desde a luna-v8: defesas
 // de xeque na quiescência, capturas perdedoras (SEE) no fim da ordem, previsão de tempo pela camada
 // de mesma paridade e tabela de transposição de tamanho fixo. Desde a luna-v9: resgate na raiz, quando o
-// tempo acaba logo depois de o melhor lance ser refutado. Janelas de aspiração ficam de fora,
-// como no jogo oficial.
+// tempo acaba logo depois de o melhor lance ser refutado. Desde a luna-v10: poda por futilidade,
+// parada antecipada que olha a queda da nota e a busca abaixo da raiz em C (Nucleo, mais adiante; o que está
+// aqui em JS é a reserva, com a mesma árvore). Janelas de aspiração ficam de fora, como no jogo oficial.
 const EXACT = 0, LOWER = 1, UPPER = 2;
 const TT_MAX = 500000;
 const QS_EVASION_FLOOR = -2; // com qs_evasions, defesas de xeque até 2 meios-lances além do fim
@@ -3151,7 +3152,7 @@ const NAMES_AMPLA = { peao: 'Peão', cavalo: 'Cavalo', bispo: 'Bispo', torre: 'T
   // O rating é da última versão medida; uma versão nova pode ainda não ter medição própria
   $('aboutLine').textContent = v.v === lunaName() ? `· ${v.v.replace('luna-', '')}, rating ${v.elo} ± ${v.erro}` : `· ${lunaName().replace('luna-', '')}, ainda sem rating medido (${v.v.replace('luna-', '')}: ${v.elo} ± ${v.erro})`;
   $('genes').innerHTML = h;
-  $('lunaInfo').textContent = `Você joga contra a ${lunaName()}, a Luna oficial, com a avaliação e a busca do Python portadas para o navegador e conferidas contra o código original (mesmos lances, escores e número de posições nas 40 posições de teste). A busca é a das partidas oficiais da ${lunaName()}: aprofundamento iterativo com tabela de transposição e history mantidas entre os lances, lances killer, PVS, LMR, poda por lance nulo, quiescência com capturas, troca estática (SEE) e defesas de xeque, e extensão em xeque. Ela pensa até 20 s por lance, para antes quando o lance está claro e pode ir até 40 s em até 5 lances por partida, quando a busca está instável. O primeiro lance é sempre 1.e4 de brancas e 1...c6 de pretas. A força depende do aparelho, porque o limite é de tempo: num computador, o navegador calcula perto do PyPy das partidas oficiais; num celular, bem menos, e ela joga mais fraco.`;
+  $('lunaInfo').textContent = `Você joga contra a ${lunaName()}, a Luna oficial, com a mesma busca em C das partidas oficiais rodando no navegador (WebAssembly), conferida contra o Python (mesmos lances, notas e número de posições). A busca é a das partidas oficiais da ${lunaName()}: aprofundamento iterativo com tabela de transposição e history mantidas entre os lances, lances killer, PVS, LMR, poda por lance nulo e por futilidade, quiescência com capturas, troca estática (SEE) e defesas de xeque, e extensão em xeque. Ela pensa até 20 s por lance, para antes quando o lance está claro e pode ir até 40 s em até 5 lances por partida, quando a busca está instável. O primeiro lance é sempre 1.e4 de brancas e 1...c6 de pretas. A força depende do aparelho, porque o limite é de tempo: num computador, o navegador calcula perto da velocidade das partidas oficiais; num celular, menos. Sem WebAssembly, o cálculo volta para o JavaScript, igual, só que bem mais lento.`;
 })();
 
 // ---------- guardar e retomar ----------

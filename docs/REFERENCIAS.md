@@ -25,6 +25,11 @@ Base científica e técnica das escolhas do projeto. Artigos revisados por pares
 - **Maron, O., & Moore, A. W. (1997).** The racing algorithm: model selection for lazy learners. *Artificial Intelligence Review*, 11(1–5), 193–225.
   Gasta avaliações extras só nos candidatos que ainda não se separaram estatisticamente. Base das partidas extras na fronteira da elite.
 
+## Busca
+
+- **Heinz, E. A. (1998).** Extended futility pruning. *ICCA Journal*, 21(2), 75–83. <https://doi.org/10.3233/icg-1998-21202>
+  Perto do fim da busca, lances quietos que nem com uma folga generosa chegam ao valor já garantido não são examinados. A árvore encolhe 10% a 20% quase sem perder força tática, e o ganho cresce com a profundidade. Base da opção `futility` da `luna-v10`. A versão reversa (parar quando a posição já sobra) é prática corrente em motores, não vem do artigo.
+
 ## Função de avaliação
 
 - **Buro, M. (1999).** From simple features to sophisticated evaluation functions. *Computers and Games (CG 1998)*, LNCS 1558, 126–145. Springer.
