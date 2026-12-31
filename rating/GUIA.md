@@ -169,3 +169,10 @@ python -m rating.regua calibrar --dir DIR --partidas 40 --niveis 128,800
 python -m rating.regua medir --dir DIR --nome NOME --pares 16 --erro 0 \
     --niveis 4,16,128,800 --embaralhar 20261219 --livro caro-kann
 ```
+
+**Correção de 2026-12-30.** As medições acima usaram o árbitro que declarava empate cedo demais
+(ver Limitações). As partidas com repetição foram retomadas do ponto em que ela começou, e os
+níveis de 128 e 800 nós ganharam mais partidas de calibração (100 e 80 no total). Valem agora:
+4 nós 2137 ± 34, 16 nós 2298 ± 33, 128 nós 2601 ± 32 e 800 nós 2894 ± 36; a de 3.200 nós sai em 3099 ± 90, estimada só pelas partidas contra a Luna;
+**luna-v7 2432 ± 44** e **luna-v10 2905 ± 57** (16 pares por nível: 27-4-1 contra
+128 nós, 12-7-13 contra 800 e 5-5-22 contra 3.200). Dados em `luna-treinos/regua-corrigida/` na pasta do projeto.

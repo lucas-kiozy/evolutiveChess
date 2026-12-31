@@ -57,6 +57,11 @@ class LeelaOpponent:
 
     def choose_move(self, fen: str, legal_moves: Sequence[str]) -> str:
         self.board = segue(self.board, fen)
+        if self.board.ep_square is not None and not self.board.has_legal_en_passant():
+            # Depois de um avanço duplo do adversário o histórico recomeça, como em toda a
+            # calibração da régua: mudar isso mudaria a força de cada nível. Nenhuma repetição
+            # se perde, porque um lance de peão não volta atrás.
+            self.board = chess.Board(fen)
         res = self.engine.play(self.board, chess.engine.Limit(nodes=self.nodes), game=self._game)
         move = res.move or chess.Move.from_uci(legal_moves[0])
         self.board.push(move)
