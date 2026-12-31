@@ -147,7 +147,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 - [x] `luna-v9`: avaliação ampla e resgate na raiz (PR #71)
 - [x] `luna-v10`: busca em C, poda por futilidade e parada antecipada corrigida (PR #72)
 - [x] Rating da `luna-v10` contra o Stockfish: 2809 ± 51, com o medidor corrigido (PR #73)
-- [~] Régua da Leela refeita com o árbitro corrigido: `luna-v10` 2905 ± 57, `luna-v7` 2432 ± 44 (PR #74)
+- [x] Régua da Leela refeita com o árbitro corrigido: `luna-v10` 2905 ± 57, `luna-v7` 2432 ± 44 (PR #74)
 - [ ] Busca: testar a extensão de xeque 6 junto com a futilidade e as janelas de aspiração, agora em C (sugestões dos especialistas de 2026-12-30)
 - [ ] Rei exposto: a avaliação ainda exagera a vantagem; o terceiro passo sugerido pelos especialistas é uma rede pequena do tipo NNUE
 - [ ] Treino e SPSA com a busca em C (hoje usam a do Python)
