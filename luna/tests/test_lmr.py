@@ -27,6 +27,14 @@ def test_lmr_searches_fewer_nodes():
     assert on.nodes < off.nodes
 
 
+def test_reducao_logaritmica():
+    from luna.search import log_reduction
+
+    assert [log_reduction(3, i) for i in (4, 15, 40)] == [1, 1, 1]  # sobra pelo menos 1
+    assert [log_reduction(8, i) for i in (4, 12, 40)] == [1, 3, 4]
+    assert log_reduction(200, 200) == log_reduction(63, 63)
+
+
 def test_lmr_round_trips_and_is_off_by_default():
     from dataclasses import asdict
 

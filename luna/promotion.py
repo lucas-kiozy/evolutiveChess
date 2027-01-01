@@ -124,6 +124,8 @@ OFFICIAL_SEARCH_FLAGS = {
     "rescue": True,
     "futility": True,
     "stable_drop": True,
+    "lmr_log": False,
+    "late_prune": False,
     "native": True,
 }
 #: Opções da busca oficial de uma versão salva sem o campo ``busca_oficial`` (todas até a
@@ -145,6 +147,8 @@ LEGACY_OFFICIAL_FLAGS = {
     "rescue": False,
     "futility": False,
     "stable_drop": False,
+    "lmr_log": False,
+    "late_prune": False,
     "native": False,
 }
 #: Profundidade fixa usada até 2026-10-31 (luna-v2 a luna-v4 foram medidas assim).

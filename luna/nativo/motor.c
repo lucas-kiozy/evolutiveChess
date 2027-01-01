@@ -13,7 +13,8 @@
  * -ffast-math e com -ffp-contract=off.
  *
  * Só vale para a busca oficial: lance nulo, LMR, PVS, qs_see, qs_evasions, order_see e tt_fixed
- * ligados e avaliação ampla. ``futility`` é opção. Sem libc, para compilar em WebAssembly.
+ * ligados e avaliação ampla. ``futility``, ``lmr_log`` e ``late_prune`` são opções (motor_monta). Sem libc, para
+ * compilar em WebAssembly.
  *
  * Casas 0..63 (a1 = 0, h8 = 63); peças 1..6 = P N B R Q K, negativas para as pretas; lance =
  * origem | destino << 6 | promoção << 12. */
@@ -38,6 +39,8 @@ typedef signed char i8;
 #define NULL_REDUCTION 2
 #define LMR_MIN_DEPTH 3
 #define LMR_FULL_MOVES 4
+#define LATE_PRUNE_DEPTH 4
+#define LATE_PRUNE_BASE 4
 #define DELTA_MARGIN 200.0
 #define QS_EVASION_FLOOR (-2)
 #define FUTILITY_REVERSE_DEPTH 3
@@ -138,7 +141,7 @@ typedef struct {
     Desfaz pilha[MAX_PILHA];
     u64 historico[MAX_PILHA];
     int topo, nh;
-    int qdepth, futilidade;
+    int qdepth, futilidade, lmr_log, corta_tardios;
     int killer[MAX_KILLER][2], history[2][1 << 15];
     /* limites do lance */
     double prazo, estende; /* em segundos do relógio agora(); infinito = sem */
@@ -726,6 +729,30 @@ static int tem_peca(const Motor *m) { /* has_non_pawn_material de quem joga */
     return 0;
 }
 
+/* ln(0..63), com ln(0) = 0, para a redução logarítmica sem depender de libc. */
+static const double LN[64] = {
+    0.0, 0.0, 0.6931471805599453, 1.0986122886681098,
+    1.3862943611198906, 1.6094379124341003, 1.791759469228055, 1.9459101490553132,
+    2.0794415416798357, 2.1972245773362196, 2.302585092994046, 2.3978952727983707,
+    2.4849066497880004, 2.5649493574615367, 2.6390573296152584, 2.70805020110221,
+    2.772588722239781, 2.833213344056216, 2.8903717578961645, 2.9444389791664403,
+    2.995732273553991, 3.044522437723423, 3.091042453358316, 3.1354942159291497,
+    3.1780538303479458, 3.2188758248682006, 3.258096538021482, 3.295836866004329,
+    3.332204510175204, 3.367295829986474, 3.4011973816621555, 3.4339872044851463,
+    3.4657359027997265, 3.4965075614664802, 3.5263605246161616, 3.5553480614894135,
+    3.58351893845611, 3.6109179126442243, 3.6375861597263857, 3.6635616461296463,
+    3.6888794541139363, 3.713572066704308, 3.7376696182833684, 3.7612001156935624,
+    3.784189633918261, 3.8066624897703196, 3.828641396489095, 3.8501476017100584,
+    3.871201010907891, 3.8918202981106265, 3.912023005428146, 3.9318256327243257,
+    3.9512437185814275, 3.970291913552122, 3.9889840465642745, 4.007333185232471,
+    4.02535169073515, 4.04305126783455, 4.060443010546419, 4.07753744390572,
+    4.0943445622221, 4.110873864173311, 4.127134385045092, 4.143134726391533};
+/* Meios-lances tirados do lance de índice i (a mesma conta de luna.search.log_reduction). */
+static int reducao_log(int prof, int i) {
+    int r = (int)(0.5 + LN[prof > 63 ? 63 : prof] * LN[i > 63 ? 63 : i] / 2);
+    if (r > prof - 2) r = prof - 2;
+    return r < 1 ? 1 : r;
+}
 static double negamax(Motor *m, int prof, double alfa, double beta, int ply, int ext, int pode_passar) {
     if (conta_no(m)) return 0;
     if (repetida(m)) return empate(m, ply);
@@ -763,6 +790,11 @@ static double negamax(Motor *m, int prof, double alfa, double beta, int ply, int
         if (s >= beta) return s >= PERTO_DE_MATE ? beta : s;
     }
     double alfa0 = alfa;
+    /* Índice a partir do qual os lances quietos são cortados (late_prune); 256 = nunca. */
+    int corte = m->corta_tardios && prof <= LATE_PRUNE_DEPTH && !xeque && beta - alfa <= NULL_WINDOW &&
+                        absd(alfa) < PERTO_DE_MATE
+                    ? LATE_PRUNE_BASE + prof * prof
+                    : 256;
     int melhor = SEM_LANCE, lmr = prof >= LMR_MIN_DEPTH && !xeque;
     int *kl = m->killer[ply], k0 = kl[0], k1 = kl[1], ruins[256];
     int nr = ordena_busca(m, mv, n, ply, da_tt, ruins);
@@ -770,14 +802,14 @@ static double negamax(Motor *m, int prof, double alfa, double beta, int ply, int
         int l = mv[i], quieto = !(vitima(m, l) || l >> 12), reduz = 0;
         double s;
         faz(m, l);
-        if (futil && quieto && i > 0 && !m->xeque) {
+        if (quieto && ((futil && i > 0) || i >= corte) && !m->xeque) {
             desfaz(m);
             continue;
         }
         if (lmr && i >= LMR_FULL_MOVES && l != da_tt && l != k0 && l != k1 && !m->xeque) {
             int tardio = quieto;
             for (int j = 0; j < nr && !tardio; j++) tardio = ruins[j] == l;
-            if (tardio) reduz = i >= 2 * LMR_FULL_MOVES && prof >= 6 ? 2 : 1;
+            if (tardio) reduz = m->lmr_log ? reducao_log(prof, i) : i >= 2 * LMR_FULL_MOVES && prof >= 6 ? 2 : 1;
         }
         if (i > 0) {
             s = -negamax(m, prof - 1 - reduz, -alfa - 1, -alfa, ply + 1, ext, 1);
@@ -805,11 +837,13 @@ static double negamax(Motor *m, int prof, double alfa, double beta, int ply, int
 API(motor_tamanho) double motor_tamanho(int bits) {
     return (double)sizeof(Motor) + (double)(2ULL << bits) * (double)sizeof(Entrada);
 }
-API(motor_monta) void motor_monta(Motor *m, int bits, int qdepth, int futilidade) {
+/* ``opcoes``: 1 = futility, 2 = lmr_log, 4 = late_prune (somadas). */
+API(motor_monta) void motor_monta(Motor *m, int bits, int qdepth, int opcoes) {
     monta_tabelas();
     m->mascara = (1ULL << bits) - 1;
     m->geracao = m->vale_desde = 1;
-    m->qdepth = qdepth, m->futilidade = futilidade;
+    m->qdepth = qdepth;
+    m->futilidade = opcoes & 1, m->lmr_log = opcoes & 2, m->corta_tardios = opcoes & 4;
     m->chave = 0;
     for (int i = 0; i < 1 << BITS_NOTAS; i++) m->notas[i].chave = ~0ULL; /* chaves têm 63 bits */
 }

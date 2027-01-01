@@ -134,7 +134,15 @@ def vetor_de_pesos(genome, contempt: float) -> list[float]:
 class Nucleo:
     """Um motor com a sua tabela de transposição, a sua history e os pesos de um genoma."""
 
-    def __init__(self, genome, quiescence_depth: int, contempt: float, futility: bool):
+    def __init__(
+        self,
+        genome,
+        quiescence_depth: int,
+        contempt: float,
+        futility: bool,
+        lmr_log: bool = False,
+        late_prune: bool = False,
+    ):
         lib = carrega()
         if lib is None:
             raise RuntimeError(f"núcleo em C indisponível: {motivo}")
@@ -142,7 +150,8 @@ class Nucleo:
         self._memoria = ctypes.create_string_buffer(int(lib.motor_tamanho(TT_BITS)) + 16)
         base = ctypes.addressof(self._memoria)
         self.m = m = ctypes.c_void_p(base + (-base & 15))
-        lib.motor_monta(m, TT_BITS, quiescence_depth, futility)
+        opcoes = bool(futility) + 2 * bool(lmr_log) + 4 * bool(late_prune)
+        lib.motor_monta(m, TT_BITS, quiescence_depth, opcoes)
         pesos = vetor_de_pesos(genome, contempt)
         if len(pesos) != lib.motor_quantos_pesos():
             raise RuntimeError("o vetor de pesos não bate com o Pesos de motor.c")
