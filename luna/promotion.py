@@ -59,6 +59,7 @@ com a aproximação normal.
 
 from __future__ import annotations
 
+import gc
 import json
 import math
 import random
@@ -402,6 +403,9 @@ def _pair_task(args: tuple) -> tuple[float, float, dict, dict]:
     s2 = {"white": 0.0, "black": 1.0, None: 0.5}[second.winner]
     g1 = {**first.to_dict(), "seconds": round(t1 - t0, 1)}
     g2 = {**second.to_dict(), "seconds": round(t2 - t1, 1)}
+    # O coletor do PyPy não vê a memória do núcleo em C (~70 MB por jogador): sem isto, um
+    # confronto longo acumula gigabytes por processo.
+    gc.collect()
     return s1, s2, g1, g2
 
 

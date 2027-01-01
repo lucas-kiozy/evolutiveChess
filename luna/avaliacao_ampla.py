@@ -96,9 +96,7 @@ class Pesos:
                     tab[6 + k][s] = v
                     tab[6 - k][s ^ 56] = -v
         self.mob = tuple(
-            (0.0, 0.0)
-            if not 2 <= k <= 5
-            else (g[f"mob_{_NOMES[k]}_mj"], g[f"mob_{_NOMES[k]}_f"])
+            (0.0, 0.0) if not 2 <= k <= 5 else (g[f"mob_{_NOMES[k]}_mj"], g[f"mob_{_NOMES[k]}_f"])
             for k in range(7)
         )
         par = lambda n: (g[n + "_mj"], g[n + "_f"])  # noqa: E731
