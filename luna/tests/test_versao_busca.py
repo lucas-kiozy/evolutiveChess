@@ -1,5 +1,6 @@
 """Cada versão joga com a própria busca oficial (S4.4 da revisão de 2026-12-21)."""
 
+from luna.avaliacao_ampla import TABELAS
 from luna.player import player_from_version
 from luna.promotion import LEGACY_OFFICIAL_FLAGS, OFFICIAL_SEARCH_FLAGS, official_search
 from luna.versions import LunaVersion, load_version
@@ -9,12 +10,24 @@ def _flags(config) -> dict:
     return {k: getattr(config, k) for k in LEGACY_OFFICIAL_FLAGS}
 
 
-DA_V10 = {"futility": False, "stable_drop": False, "native": False}
+DA_V11 = {"lmr_log": False, "late_prune": False}
+DA_V10 = {"futility": False, "stable_drop": False, "native": False, **DA_V11}
 
 
-def test_luna_v10_joga_com_a_busca_nova_e_os_pesos_da_v9():
-    version = load_version("luna-v10")
+def test_luna_v11_joga_com_a_busca_nova_e_as_correcoes_por_casa():
+    version = load_version("luna-v11")
     assert version.official_flags() == {"null_move": True, **OFFICIAL_SEARCH_FLAGS}
+    player = player_from_version("luna-v11", time_limit=0)
+    assert _flags(player.searcher.config) == version.official_flags()
+    antes = load_version("luna-v10").genome
+    novos = {k for k, v in version.genome.ampla.items() if antes.ampla.get(k) != v}
+    assert version.genome.genes == antes.genes
+    assert novos == {*TABELAS, "vez_mj", "vez_f"}
+
+
+def test_luna_v10_continua_sem_as_podas_da_v11_e_com_os_pesos_da_v9():
+    version = load_version("luna-v10")
+    assert version.official_flags() == {"null_move": True, **OFFICIAL_SEARCH_FLAGS, **DA_V11}
     player = player_from_version("luna-v10", time_limit=0)
     assert _flags(player.searcher.config) == version.official_flags()
     antes = load_version("luna-v9").genome

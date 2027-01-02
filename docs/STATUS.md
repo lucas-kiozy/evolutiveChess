@@ -1,11 +1,11 @@
 # Relatório de status do projeto
 
-**Última atualização:** 2026-12-30 (régua da Leela refeita com o medidor corrigido)
+**Última atualização:** 2027-01-02 (`luna-v11`: valor das peças por casa e duas podas na busca)
 **Atualizado por:** agente de documentação ([.claude/agents/documentador.md](../.claude/agents/documentador.md))
 
 Este relatório é atualizado depois de cada alteração concluída no repositório. Itens de PRs ainda em revisão aparecem como `[~]` e só passam a `[x]` quando o PR é mergeado no `main`.
 
-**Último commit do `main` coberto:** `28769e7`
+**Último commit do `main` coberto:** `678153a`
 
 Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ ]` não iniciado
 
@@ -82,6 +82,7 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 | 2026-12-30 | `luna-v10` (escolha do Lucas entre os caminhos dos especialistas: "busca primeiro, depois C"). **Busca:** poda por futilidade (Heinz 1998) e parada antecipada que não chama de estável um lance cuja nota despenca (`futility`, `stable_drop`): +106 ± 20 Elo em 216 partidas (112-56-48, H1), com os dois lados em C, a 1 s por lance. **Cálculo em C** (`luna/nativo/motor.c`, opção `native`): geração de lances, avaliação ampla, SEE, tabela de transposição e busca abaixo da raiz, com a árvore idêntica à do Python (mesmo lance, nota e nós em 600 posições a 20 mil nós) e de 11 a 15 vezes mais posições por segundo que no PyPy. A raiz, o tempo e o resgate continuam no Python e no JS. No tabuleiro o mesmo C roda em WebAssembly (31 KB, `tools/embutir_nativo.py`), e o JS fica de reserva. Etapa oficial contra a `luna-v9`, a 20 s: 28 vitórias, 6 empates e nenhuma derrota (+406 ± 151 Elo, exagerado pela parada cedo), em 34 partidas (H1). Em 600 posições de rei exposto, com um décimo do tempo oficial (2 s), a perda média por lance caiu de 5,19 para 2,01 pontos de chance de vitória e os erros graves, de 59 para 14. Na partida do Lucas ela já não joga 27...Rg7 nem 36...e4. Rating medido no PR seguinte | 2, 4 e 6 | [PR #72](https://github.com/lucas-kiozy/evolutiveChess/pull/72) |
 | 2026-12-30 | Rating da `luna-v10` (aprovado pelo Lucas) e **conserto do medidor**. O árbitro (`rating/match.py`) declarava empate quando existia um lance que repetiria a posição pela terceira vez, mesmo que ninguém o jogasse, e o Stockfish recebia só a FEN, sem ver as repetições. Nenhum dos 17 empates por repetição da medição tinha três repetições de fato, e em 15 a Luna estava perdida. Agora vale a terceira repetição de fato e o Stockfish recebe a partida inteira (`rating/historico.py`). As partidas com repetição foram retomadas do ponto em que ela começou. **`luna-v10`: 2809 ± 51** (28-12-20; pela conta antiga, 2898 ± 51). **`luna-v7` refeita: 2480 ± 51** (25-4-31; antes, 2592 ± 49). Diferença de 329 ± 72. Partidas entre Lunas e tabuleiro não tinham o defeito. O gráfico e as partidas do tabuleiro são os novos | 4 e 6 | [PR #73](https://github.com/lucas-kiozy/evolutiveChess/pull/73) |
 | 2026-12-30 | Régua da Leela refeita com o medidor corrigido (pedido do Lucas). Das 408 partidas da medição da `luna-v7`, 249 continuaram valendo e 159 foram retomadas do ponto em que uma posição se repetiu; os níveis de 128 e 800 nós ganharam 60 e 40 partidas novas de calibração. Níveis: 4 nós 2137 ± 34, 16 nós 2298 ± 33, 128 nós 2601 ± 32 e 800 nós 2894 ± 36; a de 3.200 nós sai em 3099 ± 90, estimada só pelas partidas contra a Luna. **`luna-v10`: 2905 ± 57** (96 partidas: 27-4-1 contra a de 128 nós, 12-7-13 contra a de 800 e 5-5-22 contra a de 3.200, nível que o Lucas pediu). **`luna-v7`: 2432 ± 44** (antes, 2510 ± 46) | 4 | [PR #74](https://github.com/lucas-kiozy/evolutiveChess/pull/74) |
+| 2027-01-02 | `luna-v11` (escolha do Lucas depois da comparação com o Carlsen: melhorar a busca e reajustar as peças, uma mudança por vez). **Avaliação:** 768 correções de valor por peça, casa e fase (`casas_*`), ajustadas por regressão em 112.725 posições com nota do Stockfish 16, nenhuma das partidas do Carlsen. **Busca:** redução logarítmica dos lances tardios (`lmr_log`) e corte deles perto do fim da busca (`late_prune`), no Python, no C e no JS, com a mesma árvore. Etapa rápida da catraca, SPRT [0, +15] com confirmação, 200 mil posições por lance: `casas_*` +52 ± 15 (332 partidas) e +49 ± 15 (366); `lmr_log` +19 ± 8 (1.288) e +11 ± 4 (4.092); `late_prune` +45 ± 14 (432) e +44 ± 14 (348). Etapa oficial contra a `luna-v10`, a 20 s: **35 vitórias, 23 empates e 14 derrotas (+104 ± 31 Elo, H1; +98 com a correção da parada)**. A catraca passa a soltar a memória do núcleo em C ao fim de cada par. O rating da `luna-v11` ainda não foi medido | 2, 4 e 6 | [PR #75](https://github.com/lucas-kiozy/evolutiveChess/pull/75) |
 
 ---
 
@@ -148,6 +149,8 @@ Legenda: `[x]` concluído no `main` · `[~]` em andamento ou em PR aberto · `[ 
 - [x] `luna-v10`: busca em C, poda por futilidade e parada antecipada corrigida (PR #72)
 - [x] Rating da `luna-v10` contra o Stockfish: 2809 ± 51, com o medidor corrigido (PR #73)
 - [x] Régua da Leela refeita com o árbitro corrigido: `luna-v10` 2905 ± 57, `luna-v7` 2432 ± 44 (PR #74)
+- [~] `luna-v11`: valor das peças por casa, redução logarítmica e corte dos lances tardios (PR #75)
+- [ ] Medir o rating da `luna-v11` contra o Stockfish
 - [ ] Busca: testar a extensão de xeque 6 junto com a futilidade e as janelas de aspiração, agora em C (sugestões dos especialistas de 2026-12-30)
 - [ ] Rei exposto: a avaliação ainda exagera a vantagem; o terceiro passo sugerido pelos especialistas é uma rede pequena do tipo NNUE
 - [ ] Treino e SPSA com a busca em C (hoje usam a do Python)
@@ -429,3 +432,4 @@ Pontos que precisam de decisão do Lucas ou da frente responsável antes ou dura
 | 2026-12-27 | Pacote de busca da `luna-v8` aprovado nas duas etapas da catraca (+22 ± 8 Elo a 3 s; +50 ± 20 Elo a 20 s, 204 partidas); busca oficial e tabuleiro com o pacote |
 | 2026-12-29 | `luna-v9` aprovada nas duas etapas da catraca contra a `luna-v8` (+136 ± 29 Elo na confirmação; 30-7-1 a 20 s); vira a oficial em 2026-12-30 (PR #71) |
 | 2026-12-30 | Busca em C, futilidade e parada corrigida aprovadas contra a `luna-v9` (+106 ± 20 Elo da poda, com os dois lados em C; 28-6-0 a 20 s) (PR #72) |
+| 2027-01-02 | `luna-v11` aprovada nas duas etapas da catraca contra a `luna-v10` (três mudanças, uma por vez, na etapa rápida; 35-23-14 a 20 s, +104 ± 31 Elo) (PR #75) |

@@ -110,9 +110,11 @@ OFFICIAL_NULL_MOVE = True
 #: oficial, a 20 s (204 partidas, H1; luna-treinos/catraca-busca2/).
 #: ``rescue`` entrou com a luna-v9: quando o tempo acaba logo depois de o melhor lance ser
 #: refutado, a busca procura outro em vez de jogá-lo (luna-treinos/v9/oficial/).
-#: As três últimas são da luna-v10: poda por futilidade e parada antecipada que olha a queda da
+#: As três seguintes são da luna-v10: poda por futilidade e parada antecipada que olha a queda da
 #: nota (+106 ± 20 Elo a 1 s por lance, os dois lados em C, 216 partidas, H1;
 #: luna-treinos/v10/futilidade-c/) e a busca em C (luna-treinos/v10/oficial/).
+#: ``lmr_log`` (+11 ± 4 Elo) e ``late_prune`` (+44 ± 14 Elo) são da luna-v11, nos testes de
+#: confirmação da etapa rápida, a 200 mil nós por lance (luna-treinos/v11/).
 OFFICIAL_SEARCH_FLAGS = {
     "lmr": True,
     "pvs": True,
@@ -125,8 +127,8 @@ OFFICIAL_SEARCH_FLAGS = {
     "rescue": True,
     "futility": True,
     "stable_drop": True,
-    "lmr_log": False,
-    "late_prune": False,
+    "lmr_log": True,
+    "late_prune": True,
     "native": True,
 }
 #: Opções da busca oficial de uma versão salva sem o campo ``busca_oficial`` (todas até a

@@ -334,12 +334,12 @@ class SearchConfig:
     # Redução logarítmica dos lances tardios (só com ``lmr``): em vez de 1 ou 2 meios-lances, a
     # redução cresce com a profundidade e com o lugar do lance na lista (``log_reduction``). É a
     # forma usada nos motores atuais (prática técnica, sem artigo revisado próprio); a ideia de
-    # reduzir os lances mal ordenados é a da LMR (Heinz 2000). Desligada até passar na SPRT.
+    # reduzir os lances mal ordenados é a da LMR (Heinz 2000). Na busca oficial desde a luna-v11.
     lmr_log: bool = False
     # Corte dos lances tardios: perto do fim da busca, fora de xeque e só nas janelas nulas, os
     # lances quietos que não dão xeque são pulados depois dos ``LATE_PRUNE_BASE`` + d² primeiros.
     # Prática técnica dos motores atuais ("late move pruning"), sem artigo revisado próprio.
-    # Exige ``pvs``, como ``futility``. Desligada até passar na SPRT.
+    # Exige ``pvs``, como ``futility``. Na busca oficial desde a luna-v11.
     late_prune: bool = False
     # Busca abaixo da raiz em C (``luna/nativo``), 11 a 15x mais rápida. Mesma árvore, lance e
     # nota: só muda quanto cabe no tempo. O C só sabe a busca oficial com a avaliação ampla; nos
