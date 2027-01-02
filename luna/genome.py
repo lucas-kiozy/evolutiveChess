@@ -97,8 +97,9 @@ class Genome:
     id: str = ""
     parents: tuple[str, ...] = field(default_factory=tuple)
     #: Pesos da avaliação ampla (``luna.avaliacao_ampla``), em centipeões. None = a avaliação
-    #: de ``luna.evaluation``, com os genes. Ficam fora da evolução, como os genes fixos.
-    ampla: Optional[dict[str, float]] = None
+    #: de ``luna.evaluation``, com os genes. Ficam fora da evolução, como os genes fixos. As
+    #: correções por casa (``TABELAS``) são listas de 64 valores.
+    ampla: Optional[dict] = None
     pesos_ampla: Optional[object] = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:

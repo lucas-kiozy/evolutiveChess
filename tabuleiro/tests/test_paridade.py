@@ -7,11 +7,13 @@ import json
 import re
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from luna.adapters import new_game
+from luna.avaliacao_ampla import TABELAS
 from luna.evaluation import evaluate
 from luna.promotion import OFFICIAL_SEARCH_FLAGS
 from luna.search import SearchConfig, Searcher
@@ -34,7 +36,9 @@ NODES = 6000
 #: Sem e com a poda por futilidade; em JS e no núcleo em C (WebAssembly), que são a mesma busca.
 CONFIGS = [
     {"futility": f, "stable_drop": f, "native": n} for f in (False, True) for n in (False, True)
-]
+] + [{"lmr_log": True, "late_prune": True, "native": n} for n in (False, True)]
+#: Correções por casa como as da avaliação ampla aceita (``luna.avaliacao_ampla.TABELAS``).
+CASAS = {n: [(7 * s + 13 * i) % 41 - 20.5 for s in range(64)] for i, n in enumerate(TABELAS)}
 
 
 def _html():
@@ -82,13 +86,26 @@ def test_avaliacao_igual_a_do_python():
     assert js == pytest.approx(py, abs=1e-6)
 
 
+@pytest.mark.skipif(not shutil.which("node"), reason="precisa de node")
+def test_correcoes_por_casa_iguais_as_do_python():
+    oficial = load_version(official_name()).genome
+    genome = replace(oficial, ampla={**oficial.ampla, **CASAS}, pesos_ampla=None)
+    genes = {**genome.genes, "ampla": genome.ampla}
+    corpo = "console.log(JSON.stringify(X.fens.map(f => evaluate(new Board(f), X.genes))))"
+    js = _node(corpo, {"fens": FENS, "genes": genes})
+    py = [evaluate(new_game("chess_engine", f), genome) for f in FENS]
+    assert js == pytest.approx(py, abs=1e-6)
+
+
 def test_webassembly_em_dia():
     fonte = re.search(r'id="lunaWasm" data-fonte="(\w+)"', _html()).group(1)
     assert fonte == resumo_da_fonte(), "rode python tools/embutir_nativo.py"
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="precisa de node")
-@pytest.mark.parametrize("flags", CONFIGS, ids=lambda f: f"poda={f['futility']},c={f['native']}")
+@pytest.mark.parametrize(
+    "flags", CONFIGS, ids=lambda f: ",".join(k for k, v in f.items() if v) or "nada"
+)
 def test_busca_igual_a_do_python(flags):
     genome = load_version(official_name()).genome
     cfg = {"depth": 30, "node_limit": NODES, "null_move": True, **OFFICIAL_SEARCH_FLAGS, **flags}

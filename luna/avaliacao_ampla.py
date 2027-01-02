@@ -46,12 +46,19 @@ _SEM_FASE = (
 )
 #: Nomes dos pesos, em centipeões; ``_mj`` = meio-jogo, ``_f`` = final.
 PESOS: tuple[str, ...] = tuple([f"{n}_{x}" for n in _FASE for x in ("mj", "f")] + _SEM_FASE)
+#: Correções por casa, opcionais: 64 valores em centipeões por peça e fase, do ponto de vista das
+#: brancas (índice 0 = a1, 63 = h8), somados à tabela da peça. Sem elas, a avaliação não muda.
+TABELAS: tuple[str, ...] = tuple(
+    f"casas_{n}_{x}"
+    for n in ("peao", "cavalo", "bispo", "torre", "dama", "rei")
+    for x in ("mj", "f")
+)
 
 #: Unidades de ataque por tipo de peça e porcentagem pelo número de atacantes.
 _UNIDADES = (0, 0, 2, 2, 3, 5, 0)
 _JUNTAS = (0.0, 0.0, 0.5, 0.75, 0.88, 0.94, 0.97) + (0.99,) * 12
 _FASE_DE = (0, 0, 1, 1, 2, 4, 0)
-_NOMES = (None, "peao", "cavalo", "bispo", "torre", "dama")
+_NOMES = (None, "peao", "cavalo", "bispo", "torre", "dama", "rei")
 _LETRA = (None, "P", "N", "B", "R", "Q")
 _DIRECOES = (None, None, None, (4, 5, 6, 7), (0, 1, 2, 3), (0, 1, 2, 3, 4, 5, 6, 7))
 #: _ZONA[rei][casa] = 1 se a casa é a do rei ou vizinha dela.
@@ -65,27 +72,31 @@ _DIST = [
 class Pesos:
     """Pesos de ``Genome.ampla`` em tabelas, uma vez por genoma."""
 
-    def __init__(self, d: dict[str, float]):
-        desconhecidos = set(d) - set(PESOS)
+    def __init__(self, d: dict):
+        desconhecidos = set(d) - set(PESOS) - set(TABELAS)
         if desconhecidos:
             raise ValueError(f"pesos desconhecidos na avaliação ampla: {sorted(desconhecidos)}")
         g = {n: float(d.get(n, 0.0)) for n in PESOS}
+        casas = {n: [float(x) for x in d.get(n, (0.0,) * 64)] for n in TABELAS}
+        for n, v in casas.items():
+            if len(v) != 64:
+                raise ValueError(f"{n} precisa de 64 valores, um por casa; tem {len(v)}")
         # tabela[peça + 6][casa]: valor + tabela peça-casa, com sinal (brancas positivo)
         self.mj = [[0.0] * 64 for _ in range(13)]
         self.f = [[0.0] * 64 for _ in range(13)]
         for x, tab in (("mj", self.mj), ("f", self.f)):
             for k in range(1, 7):
+                extra = casas[f"casas_{_NOMES[k]}_{x}"]
                 for s in range(64):
                     if k < 6:
                         v = g[f"{_NOMES[k]}_{x}"] + g[f"tabela_{x}"] * PST_WHITE[_LETRA[k]][s]
                     else:
                         v = g[f"tabela_rei_{x}"] * PST_WHITE["K" if x == "mj" else "K_END"][s]
+                    v += extra[s]
                     tab[6 + k][s] = v
                     tab[6 - k][s ^ 56] = -v
         self.mob = tuple(
-            (0.0, 0.0)
-            if not 2 <= k <= 5
-            else (g[f"mob_{_NOMES[k]}_mj"], g[f"mob_{_NOMES[k]}_f"])
+            (0.0, 0.0) if not 2 <= k <= 5 else (g[f"mob_{_NOMES[k]}_mj"], g[f"mob_{_NOMES[k]}_f"])
             for k in range(7)
         )
         par = lambda n: (g[n + "_mj"], g[n + "_f"])  # noqa: E731

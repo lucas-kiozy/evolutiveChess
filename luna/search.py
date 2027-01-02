@@ -73,6 +73,7 @@ sempre começam, e só o teto de tempo as interrompe.
 
 from __future__ import annotations
 
+import math
 import random
 import time
 import warnings
@@ -108,6 +109,8 @@ RESCUE_FRACTION = 0.05  # tempo ou nós do resgate, como fração do limite do l
 FUTILITY_REVERSE_DEPTH = 3  # futilidade reversa: até esta profundidade restante (``futility``)
 FUTILITY_DEPTH = 2  # futilidade nos lances quietos: até esta profundidade restante
 FUTILITY_MARGIN = 120.0  # folga por meio-lance das duas, em centipeões
+LATE_PRUNE_DEPTH = 4  # corte dos lances tardios: até esta profundidade restante (``late_prune``)
+LATE_PRUNE_BASE = 4  # lances que nunca são cortados, mais o quadrado da profundidade
 NULL_WINDOW = 1.5  # janelas até esta largura são nulas (a folga cobre o ponto flutuante)
 STABLE_DROP = 100.0  # queda do pico recente que impede a parada antecipada (``stable_drop``)
 STABLE_WINDOW = 6  # camadas em que esse pico é procurado
@@ -211,6 +214,15 @@ class TimeBudget:
     @classmethod
     def from_dict(cls, d: dict) -> "TimeBudget":
         return cls(**{k: d[k] for k in cls.__dataclass_fields__ if k in d})
+
+
+_LN = [0.0] + [math.log(i) for i in range(1, 64)]
+
+
+def log_reduction(depth: int, i: int) -> int:
+    """Meios-lances tirados do lance de índice ``i`` (0 = o primeiro) com ``lmr_log``."""
+    r = int(0.5 + _LN[min(depth, 63)] * _LN[min(i, 63)] / 2)
+    return max(1, min(r, depth - 2))
 
 
 @dataclass
@@ -319,6 +331,16 @@ class SearchConfig:
     # parava cedo. Com a opção, uma queda de ``STABLE_DROP`` desde o pico das últimas
     # ``STABLE_WINDOW`` camadas impede essa parada.
     stable_drop: bool = False
+    # Redução logarítmica dos lances tardios (só com ``lmr``): em vez de 1 ou 2 meios-lances, a
+    # redução cresce com a profundidade e com o lugar do lance na lista (``log_reduction``). É a
+    # forma usada nos motores atuais (prática técnica, sem artigo revisado próprio); a ideia de
+    # reduzir os lances mal ordenados é a da LMR (Heinz 2000). Na busca oficial desde a luna-v11.
+    lmr_log: bool = False
+    # Corte dos lances tardios: perto do fim da busca, fora de xeque e só nas janelas nulas, os
+    # lances quietos que não dão xeque são pulados depois dos ``LATE_PRUNE_BASE`` + d² primeiros.
+    # Prática técnica dos motores atuais ("late move pruning"), sem artigo revisado próprio.
+    # Exige ``pvs``, como ``futility``. Na busca oficial desde a luna-v11.
+    late_prune: bool = False
     # Busca abaixo da raiz em C (``luna/nativo``), 11 a 15x mais rápida. Mesma árvore, lance e
     # nota: só muda quanto cabe no tempo. O C só sabe a busca oficial com a avaliação ampla; nos
     # outros casos, ou sem compilador C na máquina, a busca segue no Python (``_abre_nucleo``).
@@ -355,6 +377,8 @@ class SearchConfig:
             "rescue",
             "futility",
             "stable_drop",
+            "lmr_log",
+            "late_prune",
             "native",
         )
         kwargs = {k: d[k] for k in keys if k in d}
@@ -437,7 +461,14 @@ class Searcher:
         if nativo.carrega() is None:
             warnings.warn(f"busca em C indisponível, usando a do Python: {nativo.motivo}")
             return None
-        return nativo.Nucleo(self.genome, self.quiescence_depth, self.contempt, c.futility)
+        return nativo.Nucleo(
+            self.genome,
+            self.quiescence_depth,
+            self.contempt,
+            c.futility,
+            c.lmr_log,
+            c.late_prune,
+        )
 
     def new_game(self) -> None:
         """Zera os créditos de extensão, o relógio e as tabelas (uma partida nova começa)."""
@@ -908,10 +939,20 @@ class Searcher:
         killers_here = self._killers.get(ply, ()) if lmr else ()
         bad_captures: set = set()
         ordered = self._ordered_heuristic(state, moves, ply, tt_move, bad_captures)
+        # Índice a partir do qual os lances quietos são cortados (``SearchConfig.late_prune``).
+        late = INF
+        if (
+            self.config.late_prune
+            and depth <= LATE_PRUNE_DEPTH
+            and not in_check
+            and beta - alpha <= NULL_WINDOW
+            and abs(alpha) < MATE_SCORE - MAX_PLY
+        ):
+            late = LATE_PRUNE_BASE + depth * depth
         for i, move in enumerate(ordered):
             quiet = not (state.is_capture(move) or state.is_promotion(move))
             state.push(move)
-            if futile and quiet and i > 0 and not state.is_check():
+            if quiet and ((futile and i > 0) or i >= late) and not state.is_check():
                 state.pop()
                 continue
             reduce = 0
@@ -923,7 +964,10 @@ class Searcher:
                 and move not in killers_here
                 and not state.is_check()
             ):
-                reduce = 2 if (i >= 2 * LMR_FULL_MOVES and depth >= 6) else 1
+                if self.config.lmr_log:
+                    reduce = log_reduction(depth, i)
+                else:
+                    reduce = 2 if (i >= 2 * LMR_FULL_MOVES and depth >= 6) else 1
             if pvs and i > 0:
                 # Janela nula (com a redução, se houver); refaz com a janela inteira e a
                 # profundidade cheia só se o lance passou de alpha.

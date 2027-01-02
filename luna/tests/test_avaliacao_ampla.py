@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from luna.adapters import new_game
-from luna.avaliacao_ampla import PESOS, Pesos, avalia
+from luna.avaliacao_ampla import PESOS, TABELAS, Pesos, avalia
 from luna.evaluation import evaluate
 from luna.evolution import EvolutionConfig, next_population
 from luna.genome import Genome, crossover, exige_so_genes, mutate
@@ -46,6 +46,27 @@ def test_simetria_de_cores_e_backends(fen):
     assert evaluate(new_game("chess_engine", espelha(fen)), g) == pytest.approx(nota)
     pytest.importorskip("chess")
     assert evaluate(new_game("python-chess", fen), g) == pytest.approx(nota)
+
+
+def test_correcoes_por_casa():
+    """Somam à tabela da peça na casa certa, com o sinal certo, e sem elas nada muda."""
+    rng = random.Random(4)
+    sem = pesos_sorteados()
+    zero = {n: [0.0] * 64 for n in TABELAS}
+    casas = {n: [round(rng.uniform(-60, 60), 1) for _ in range(64)] for n in TABELAS}
+    for fen in FENS[:10]:
+        st = new_game("chess_engine", fen)
+        assert evaluate(st, genoma({**sem, **zero})) == evaluate(st, genoma(sem))
+        espelho = evaluate(new_game("chess_engine", espelha(fen)), genoma({**sem, **casas}))
+        assert espelho == pytest.approx(evaluate(st, genoma({**sem, **casas})))
+    st = new_game("chess_engine", "4k3/8/8/8/3n4/8/8/RN2K3 w - - 0 1")
+    so = {n: [0.0] * 64 for n in TABELAS}
+    so["casas_cavalo_mj"][1] = so["casas_cavalo_f"][1] = 30.0  # b1, do cavalo branco
+    so["casas_cavalo_mj"][35] = so["casas_cavalo_f"][35] = 7.0  # d5 = d4 visto pelas pretas
+    dif = evaluate(st, genoma({**sem, **so})) - evaluate(st, genoma(sem))
+    assert dif == pytest.approx(23.0)
+    with pytest.raises(ValueError, match="64 valores"):
+        Pesos({"casas_rei_f": [1.0]})
 
 
 def test_nota_e_linear_nos_pesos():

@@ -29,6 +29,8 @@ Base científica e técnica das escolhas do projeto. Artigos revisados por pares
 
 - **Heinz, E. A. (1998).** Extended futility pruning. *ICCA Journal*, 21(2), 75–83. <https://doi.org/10.3233/icg-1998-21202>
   Perto do fim da busca, lances quietos que nem com uma folga generosa chegam ao valor já garantido não são examinados. A árvore encolhe 10% a 20% quase sem perder força tática, e o ganho cresce com a profundidade. Base da opção `futility` da `luna-v10`. A versão reversa (parar quando a posição já sobra) é prática corrente em motores, não vem do artigo.
+- **Heinz, E. A. (2000).** *Scalable Search in Computer Chess*. Vieweg.
+  Reduzir a profundidade dos lances mal colocados na ordem de busca é a ideia por trás da LMR. As formas da `luna-v11` (redução que cresce com o logaritmo da profundidade e da posição do lance, `lmr_log`, e corte dos lances quietos do fim da lista, `late_prune`) são prática técnica dos motores atuais, sem artigo revisado próprio; por isso cada uma só entrou depois de vencer em partidas.
 
 ## Função de avaliação
 

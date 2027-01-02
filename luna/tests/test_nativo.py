@@ -4,12 +4,14 @@ import ctypes
 import os
 import random
 import warnings
+from dataclasses import replace
 
 import pytest
 
 from chess_engine import Board, perft
 from luna import nativo
 from luna.adapters import new_game
+from luna.avaliacao_ampla import TABELAS
 from luna.evaluation import evaluate
 from luna.promotion import official_search, parse_search
 from luna.search import SearchConfig, Searcher, TimeBudget
@@ -89,7 +91,17 @@ def test_partida_ao_acaso_tem_a_mesma_chave_e_a_mesma_nota(em_c):
             assert em_c.lib.motor_chave(em_c.m) == state.key()
 
 
-@pytest.mark.parametrize("flags", [{}, {"futility": False, "rescue": False}])
+@pytest.mark.parametrize(
+    "flags",
+    [
+        {},
+        {"futility": False, "rescue": False},
+        {"lmr_log": True},
+        {"late_prune": True},
+        {"lmr_log": True, "late_prune": True},
+    ],
+    ids=lambda f: ",".join(f) or "oficial",
+)
 def test_mesmo_lance_nota_e_nos(flags):
     py, c = busca(False, flags=flags), busca(True, flags=flags)
     for fen in POSICOES:
@@ -99,6 +111,27 @@ def test_mesmo_lance_nota_e_nos(flags):
         assert py.choose_move(state) == c.choose_move(state), fen
         assert (py.last_score, py.nodes) == (c.last_score, c.nodes), fen
         assert state.fen() == new_game("chess_engine", fen).fen()
+
+
+def test_mesma_busca_mais_funda_com_as_podas_novas():
+    """Com mais nós, as reduções passam de 2 meios-lances (``lmr_log``)."""
+    flags = {"lmr_log": True, "late_prune": True}
+    py, c = (busca(n, flags=flags, node_limit=12000) for n in (False, True))
+    for fen in POSICOES[:2]:
+        state = new_game("chess_engine", fen)
+        assert py.choose_move(state) == c.choose_move(state), fen
+        assert (py.last_score, py.nodes) == (c.last_score, c.nodes), fen
+
+
+def test_correcoes_por_casa_valem_no_c():
+    rng = random.Random(5)
+    casas = {n: [round(rng.uniform(-40, 40), 1) for _ in range(64)] for n in TABELAS}
+    genome = replace(GENOME, ampla={**GENOME.ampla, **casas}, pesos_ampla=None)
+    nucleo = nativo.Nucleo(genome, 8, 10.0, True)
+    for fen in POSICOES:
+        state = new_game("chess_engine", fen)
+        nucleo.posicao(state._board)
+        assert nucleo.lib.motor_nota(nucleo.m) == evaluate(state, genome), fen
 
 
 def test_mesma_partida_com_tabelas_guardadas_ruido_e_repeticao():
